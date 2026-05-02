@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: profcheck
+    description: Professor check operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /summarize:
+    post:
+      operationId: summarizeProfessor
+      tags: [profcheck]
+      summary: Summarize professor reviews
+      description: Uses Gemini with Google Search grounding to summarize professor information
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeRequest"
+      responses:
+        "200":
+          description: Professor summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfessorSummary"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +66,62 @@ components:
           type: string
       required:
         - status
-
+    SummarizeRequest:
+      type: object
+      properties:
+        professorName:
+          type: string
+        university:
+          type: string
+      required:
+        - professorName
+        - university
+    ProfessorSummary:
+      type: object
+      properties:
+        overallScore:
+          type: number
+          minimum: 1
+          maximum: 5
+        difficulty:
+          type: number
+          minimum: 1
+          maximum: 5
+        wouldTakeAgain:
+          type: number
+          minimum: 0
+          maximum: 100
+        tags:
+          type: array
+          items:
+            type: string
+        pros:
+          type: array
+          items:
+            type: string
+        cons:
+          type: array
+          items:
+            type: string
+        studyStrategy:
+          type: string
+        topQuotes:
+          type: array
+          items:
+            type: string
+      required:
+        - overallScore
+        - difficulty
+        - wouldTakeAgain
+        - tags
+        - pros
+        - cons
+        - studyStrategy
+        - topQuotes
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

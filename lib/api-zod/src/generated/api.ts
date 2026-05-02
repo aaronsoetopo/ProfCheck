@@ -14,3 +14,36 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Uses Gemini with Google Search grounding to summarize professor information
+ * @summary Summarize professor reviews
+ */
+export const SummarizeProfessorBody = zod.object({
+  professorName: zod.string(),
+  university: zod.string(),
+});
+
+export const summarizeProfessorResponseOverallScoreMax = 5;
+
+export const summarizeProfessorResponseDifficultyMax = 5;
+
+export const summarizeProfessorResponseWouldTakeAgainMin = 0;
+export const summarizeProfessorResponseWouldTakeAgainMax = 100;
+
+export const SummarizeProfessorResponse = zod.object({
+  overallScore: zod
+    .number()
+    .min(1)
+    .max(summarizeProfessorResponseOverallScoreMax),
+  difficulty: zod.number().min(1).max(summarizeProfessorResponseDifficultyMax),
+  wouldTakeAgain: zod
+    .number()
+    .min(summarizeProfessorResponseWouldTakeAgainMin)
+    .max(summarizeProfessorResponseWouldTakeAgainMax),
+  tags: zod.array(zod.string()),
+  pros: zod.array(zod.string()),
+  cons: zod.array(zod.string()),
+  studyStrategy: zod.string(),
+  topQuotes: zod.array(zod.string()),
+});

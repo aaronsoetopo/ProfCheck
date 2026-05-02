@@ -8,3 +8,35 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface SummarizeRequest {
+  professorName: string;
+  university: string;
+}
+
+export interface ProfessorSummary {
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  overallScore: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  difficulty: number;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  wouldTakeAgain: number;
+  tags: string[];
+  pros: string[];
+  cons: string[];
+  studyStrategy: string;
+  topQuotes: string[];
+}
+
+export interface ErrorResponse {
+  error: string;
+}

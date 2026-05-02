@@ -5,18 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ErrorResponse,
+  HealthStatus,
+  ProfessorSummary,
+  SummarizeRequest,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +107,90 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Uses Gemini with Google Search grounding to summarize professor information
+ * @summary Summarize professor reviews
+ */
+export const getSummarizeProfessorUrl = () => {
+  return `/api/summarize`;
+};
+
+export const summarizeProfessor = async (
+  summarizeRequest: SummarizeRequest,
+  options?: RequestInit,
+): Promise<ProfessorSummary> => {
+  return customFetch<ProfessorSummary>(getSummarizeProfessorUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(summarizeRequest),
+  });
+};
+
+export const getSummarizeProfessorMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeProfessor>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof summarizeProfessor>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  const mutationKey = ["summarizeProfessor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof summarizeProfessor>>,
+    { data: BodyType<SummarizeRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return summarizeProfessor(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SummarizeProfessorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof summarizeProfessor>>
+>;
+export type SummarizeProfessorMutationBody = BodyType<SummarizeRequest>;
+export type SummarizeProfessorMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Summarize professor reviews
+ */
+export const useSummarizeProfessor = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeProfessor>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof summarizeProfessor>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  return useMutation(getSummarizeProfessorMutationOptions(options));
+};
