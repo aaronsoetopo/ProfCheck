@@ -4,24 +4,6 @@ import { SummarizeProfessorBody } from "@workspace/api-zod";
 
 const router = Router();
 
-const apiKey = process.env.GEMINI_API_KEY;
-
-const SYSTEM_PROMPT = `You are an expert professor review aggregator. When given a professor's name and university, search for and synthesize reviews from RateMyProfessors, Reddit, university forums, and any other relevant sources.
-
-Return ONLY a valid JSON object (no markdown, no code blocks) with exactly these fields:
-{
-  "overallScore": <number 1-5, one decimal place>,
-  "difficulty": <number 1-5, one decimal place>,
-  "wouldTakeAgain": <integer 0-100, percentage>,
-  "tags": [<5 short descriptive tags, e.g. "Clear grader", "Heavy workload">],
-  "pros": [<3 specific positive aspects students mention>],
-  "cons": [<3 specific negative aspects students mention>],
-  "studyStrategy": "<one paragraph of actionable study advice based on how this professor teaches and grades>",
-  "topQuotes": [<3 representative short quotes that students have said about this professor, paraphrased if needed>]
-}
-
-Base your response on real information found through Google Search. If you cannot find enough information, make reasonable estimates based on what you do find and note this in the studyStrategy field. Always return valid JSON.`;
-
 router.post("/summarize", async (req, res) => {
   const parsed = SummarizeProfessorBody.safeParse(req.body);
   if (!parsed.success) {
@@ -31,6 +13,7 @@ router.post("/summarize", async (req, res) => {
 
   const { professorName, university } = parsed.data;
 
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     req.log.error("GEMINI_API_KEY is not set");
     res.status(500).json({ error: "Server configuration error: GEMINI_API_KEY not set" });
@@ -39,17 +22,17 @@ router.post("/summarize", async (req, res) => {
 
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash",
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+
+    const prompt = `Search the web for student reviews of professor ${professorName} at ${university} on Rate My Professor, Reddit, and any student forums. Synthesize all reviews and return ONLY a valid JSON object with NO markdown, no code fences, just raw JSON with these exact fields: overallScore (number 1.0–5.0), difficulty (number 1.0–5.0), wouldTakeAgain (integer 0–100), tags (array of exactly 5 short strings), pros (array of exactly 3 strings), cons (array of exactly 3 strings), studyStrategy (one paragraph string of actionable advice for students), topQuotes (array of exactly 3 paraphrased student quotes). If data is insufficient, set noDataFound: true. `;
+
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
       tools: [{ googleSearch: {} }],
-    } as Parameters<typeof genAI.getGenerativeModel>[0]);
+    } as Parameters<typeof model.generateContent>[0]);
 
-    const prompt = `Find and summarize student reviews for Professor ${professorName} at ${university}. Search for their ratings on RateMyProfessors, Reddit, and other student review sites. ${SYSTEM_PROMPT}`;
-
-    const result = await model.generateContent(prompt);
     const text = result.response.text();
 
-    // Strip markdown code blocks if present
     const cleaned = text
       .replace(/```json\n?/g, "")
       .replace(/```\n?/g, "")
