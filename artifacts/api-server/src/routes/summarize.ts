@@ -38,13 +38,23 @@ router.post("/summarize", async (req, res) => {
       .replace(/```\n?/g, "")
       .trim();
 
-    let data: unknown;
+    let data: Record<string, unknown>;
     try {
-      data = JSON.parse(cleaned);
+      data = JSON.parse(cleaned) as Record<string, unknown>;
     } catch {
       req.log.error({ text }, "Failed to parse Gemini response as JSON");
       res.status(500).json({ error: "Failed to parse AI response" });
       return;
+    }
+
+    if (typeof data.overallScore === "string") {
+      data.overallScore = parseFloat(data.overallScore);
+    }
+    if (typeof data.difficulty === "string") {
+      data.difficulty = parseFloat(data.difficulty);
+    }
+    if (typeof data.wouldTakeAgain === "string") {
+      data.wouldTakeAgain = parseFloat(data.wouldTakeAgain);
     }
 
     res.json(data);
