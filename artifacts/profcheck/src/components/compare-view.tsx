@@ -171,6 +171,13 @@ export default function CompareView({ prof1, prof2, courseCode }: CompareViewPro
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (verdict.isError) {
+      const err = verdict.error as { data?: unknown; message?: string } | null;
+      console.error("compare-verdict API error:", err?.data ?? err?.message ?? err);
+    }
+  }, [verdict.isError, verdict.error]);
+
   const name1 = prof1.professorName ?? "Professor A";
   const name2 = prof2.professorName ?? "Professor B";
 

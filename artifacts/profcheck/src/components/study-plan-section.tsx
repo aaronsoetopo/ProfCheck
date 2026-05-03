@@ -182,6 +182,13 @@ export default function StudyPlanSection({ summary, courseCode }: StudyPlanSecti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (studyPlan.isError) {
+      const err = studyPlan.error as { data?: unknown; message?: string } | null;
+      console.error("study-plan API error:", err?.data ?? err?.message ?? err);
+    }
+  }, [studyPlan.isError, studyPlan.error]);
+
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!studyPlan.data) return;

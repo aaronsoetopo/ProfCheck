@@ -3,46 +3,60 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const router = Router();
 
-// Use search-grounded models to get Reddit + RMP data
-const SEARCH_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite"];
-// Fallback plain models if search fails
-const PLAIN_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash"];
+// gemini-2.0-flash-lite has limit:0 on this key — excluded
+// gemini-2.5-flash is the fallback (20 req/day free tier but accessible)
+const MODELS = ["gemini-2.0-flash", "gemini-2.5-flash"];
 
-async function callGemini(
-  apiKey: string,
-  prompt: string,
-  models: string[],
-  useSearch: boolean,
-): Promise<string> {
+function isRateLimitError(err: unknown): boolean {
+  const e = err as { status?: number; statusCode?: number; message?: string };
+  const code = e.status ?? e.statusCode;
+  if (code === 429 || code === 503) return true;
+  const msg = typeof e.message === "string" ? e.message : "";
+  return (
+    msg.includes("429") ||
+    msg.includes("quota") ||
+    msg.includes("rate limit") ||
+    msg.includes("Too Many Requests")
+  );
+}
+
+async function callGeminiOnce(apiKey: string, prompt: string): Promise<string> {
   const genAI = new GoogleGenerativeAI(apiKey);
   let lastErr: unknown;
-  for (const modelName of models) {
+  for (const modelName of MODELS) {
     try {
-      const opts: Parameters<typeof genAI.getGenerativeModel>[0] = { model: modelName };
-      if (useSearch) {
-        (opts as unknown as Record<string, unknown>).tools = [{ googleSearch: {} }];
-      }
-      const model = genAI.getGenerativeModel(opts);
+      const model = genAI.getGenerativeModel({ model: modelName });
       const result = await model.generateContent(prompt);
       return result.response.text();
     } catch (err) {
       lastErr = err;
-      const status = (err as { status?: number }).status;
-      if (status === 429 || status === 503) continue;
+      if (isRateLimitError(err)) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
       throw err;
     }
   }
   throw lastErr;
 }
 
-function extractJson(text: string): Record<string, unknown> {
-  const clean = text.replace(/```json/gi, "").replace(/```/g, "").trim();
-  const match = clean.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error("No JSON found in response");
-  return JSON.parse(match[0]) as Record<string, unknown>;
+// Single retry with 30s backoff if all models are rate-limited
+async function callGemini(apiKey: string, prompt: string): Promise<string> {
+  try {
+    return await callGeminiOnce(apiKey, prompt);
+  } catch (err) {
+    if (isRateLimitError(err)) {
+      console.log("study-plan: all models rate-limited, waiting 30s before retry...");
+      await new Promise((r) => setTimeout(r, 30000));
+      return callGeminiOnce(apiKey, prompt);
+    }
+    throw err;
+  }
 }
 
 router.post("/study-plan", async (req, res) => {
+  console.log("study-plan called with:", JSON.stringify(req.body).slice(0, 300));
+
   const { professorSummary, courseCode } = req.body as {
     professorSummary: Record<string, unknown>;
     courseCode?: string;
@@ -63,37 +77,42 @@ router.post("/study-plan", async (req, res) => {
   const university = (professorSummary.university as string | undefined) ?? "";
   const courseLabel = courseCode ?? "their course";
 
-  const prompt = `Based on reviews of professor ${profName}${university ? ` at ${university}` : ""} from ratemyprofessors.com and Reddit, create a personalized study strategy for a student taking ${courseLabel}. Search for Reddit posts like "${profName} ${university} tips", "${profName} how to pass", "${courseCode ? `${courseCode} ${university} study guide` : `${profName} study guide`}".
+  // Stagger away from the main summarize call
+  await new Promise((resolve) => setTimeout(resolve, 3000));
 
-Here is the professor's review data for context:
-${JSON.stringify(professorSummary, null, 2)}
+  const prompt = `You are a study advisor. Based on what you know about professor ${profName}${university ? ` at ${university}` : ""} teaching ${courseLabel}, give study advice drawing on typical student reviews from ratemyprofessors.com and Reddit.
 
-Return ONLY raw JSON (no markdown, no backticks):
+Return ONLY a JSON object, no markdown, no explanation:
 {
-  "weeklyPlan": "<what to do each week — e.g. 'Read ahead 1 chapter, attend every office hour, form a study group of 3'>",
-  "examStrategy": "<how past students prepared for exams based on reviews — what to focus on>",
-  "resourceTips": ["<specific resource 1 past students recommend>", "<resource 2>", "<resource 3>"],
-  "doThis": ["<top thing 1 students say you MUST do to succeed>", "<thing 2>", "<thing 3>"],
-  "avoidThis": ["<mistake 1 past students made in this class>", "<mistake 2>", "<mistake 3>"],
-  "timeCommitment": "<realistic hours per week based on reviews, e.g. '8-10 hrs/week outside class'>",
-  "redditInsights": ["<direct insight sourced from a Reddit thread about this professor>", "<insight 2>"]
+  "weeklyPlan": "string",
+  "examStrategy": "string",
+  "resourceTips": ["string", "string", "string"],
+  "doThis": ["string", "string", "string"],
+  "avoidThis": ["string", "string", "string"],
+  "timeCommitment": "string",
+  "redditInsights": ["string", "string"]
 }`;
 
   try {
     req.log.info({ profName, courseCode }, "Generating study plan");
-    let text: string;
-    try {
-      text = await callGemini(apiKey, prompt, SEARCH_MODELS, true);
-    } catch {
-      // Search grounding failed — try plain synthesis using existing data
-      req.log.warn("Search grounding unavailable for study plan, falling back to plain synthesis");
-      text = await callGemini(apiKey, prompt, PLAIN_MODELS, false);
+
+    const text = await callGemini(apiKey, prompt);
+    console.log("Raw Gemini response (study-plan):", text.slice(0, 500));
+
+    const clean = text.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const jsonMatch = clean.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.error("No JSON object found in study-plan response. Full text:", text);
+      res.status(500).json({ error: "No JSON in response" });
+      return;
     }
-    const data = extractJson(text);
+    const data = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
     res.json(data);
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("Study plan Gemini FAILED:", msg.slice(0, 300));
     req.log.error({ err }, "Study plan Gemini call failed");
-    res.status(500).json({ error: "Failed to generate study plan" });
+    res.status(500).json({ error: "Failed to generate study plan", detail: msg.slice(0, 200) });
   }
 });
 

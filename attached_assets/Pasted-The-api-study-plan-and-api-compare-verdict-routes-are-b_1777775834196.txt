@@ -1,0 +1,84 @@
+The /api/study-plan and /api/compare-verdict routes are both 
+failing silently. Fix all of these issues:
+
+1. ADD CONSOLE LOGS — at the start of each route log:
+   console.log("study-plan called with:", req.body)
+   console.log("Raw Gemini response:", text)
+   So we can see exactly what Gemini returns and where it breaks.
+
+2. FIX JSON PARSING — replace the current parse logic in BOTH 
+   routes with this bulletproof version:
+   
+   const text = result.response.text();
+   console.log("Raw Gemini response:", text);
+   
+   // Strip markdown fences
+   let clean = text.replace(/```json/gi, "").replace(/```/g, "").trim();
+   
+   // Extract just the JSON object using regex as safety net
+   const jsonMatch = clean.match(/\{[\s\S]*\}/);
+   if (!jsonMatch) {
+     console.error("No JSON object found in response");
+     return res.status(500).json({ error: "No JSON in response" });
+   }
+   
+   const data = JSON.parse(jsonMatch[0]);
+   res.json(data);
+
+3. FIX RATE LIMITING — the main card, study plan, and verdict 
+   are all calling Gemini at the same time which hits rate limits.
+   Add a 2 second delay before the study-plan and compare-verdict 
+   calls:
+   await new Promise(resolve => setTimeout(resolve, 2000));
+   Place this line at the TOP of both route handlers before 
+   the Gemini call.
+
+4. SIMPLIFY THE PROMPTS — the current prompts may be too long 
+   causing Gemini to return non-JSON text. Replace both prompts 
+   with shorter, stricter versions:
+
+   For /api/study-plan use this prompt:
+   "You are a study advisor. Based on what you know and can find 
+   online about professor [professorName] at [university] teaching 
+   [courseCode], give study advice based on past student reviews 
+   from ratemyprofessors.com and Reddit.
+   
+   Return ONLY a JSON object, no markdown, no explanation:
+   {
+     weeklyPlan: string,
+     examStrategy: string,
+     resourceTips: [string, string, string],
+     doThis: [string, string, string],
+     avoidThis: [string, string, string],
+     timeCommitment: string,
+     redditInsights: [string, string]
+   }"
+
+   For /api/compare-verdict use this prompt:
+   "Compare these two professors for a student choosing between them.
+   Professor 1: [prof1.professorName], rating [prof1.overallScore]/5, 
+   difficulty [prof1.difficulty]/5, would take again 
+   [prof1.wouldTakeAgainPercent]%, pros: [prof1.pros], 
+   cons: [prof1.cons].
+   Professor 2: [prof2.professorName], rating [prof2.overallScore]/5, 
+   difficulty [prof2.difficulty]/5, would take again 
+   [prof2.wouldTakeAgainPercent]%, pros: [prof2.pros], 
+   cons: [prof2.cons].
+   Course: [courseCode or 'general'].
+   
+   Return ONLY a JSON object, no markdown, no explanation:
+   {
+     winner: string,
+     confidence: string,
+     headline: string,
+     reasons: [string, string, string],
+     whenToPickLoser: string,
+     forEngineers: string,
+     finalVerdict: string
+   }"
+
+5. ADD FRONTEND ERROR DETAIL — update the frontend catch block 
+   for both features to log the actual error response:
+   const errData = await res.json();
+   console.error("API error:", errData);
+   So we can see the real error message in browser console.
