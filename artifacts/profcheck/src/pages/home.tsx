@@ -198,42 +198,58 @@ interface AutocompleteSuggestion {
   numRatings: number;
 }
 
+function ratingBadgeColor(r: number): string {
+  if (r >= 4) return "#00D4AA";
+  if (r >= 2.5) return "#F5A623";
+  return "#FF6B6B";
+}
+
 function ProfessorAutocomplete({
   value,
   onChange,
   onSelect,
+  onSearchAnyway,
   placeholder,
   required,
   className,
+  university,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSelect: (name: string, school: string) => void;
+  onSearchAnyway?: () => void;
   placeholder: string;
   required?: boolean;
   className?: string;
+  university?: string;
 }) {
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [noResults, setNoResults] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const fetchSuggestions = (q: string) => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    setConfirmed(false);
     if (q.trim().length < 2) {
       setSuggestions([]);
+      setNoResults(false);
       setOpen(false);
       return;
     }
     timerRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q.trim())}`);
+        const uniParam = university ? `&uni=${encodeURIComponent(university)}` : "";
+        const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q.trim())}${uniParam}`);
         if (res.ok) {
           const data = (await res.json()) as AutocompleteSuggestion[];
           setSuggestions(data);
-          setOpen(data.length > 0);
+          setNoResults(q.trim().length >= 3 && data.length === 0);
+          setOpen(true);
         }
       } catch {
         // silent — just no suggestions
@@ -257,6 +273,8 @@ function ProfessorAutocomplete({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const showDropdown = open && (suggestions.length > 0 || noResults);
+
   return (
     <div ref={containerRef} className={`relative ${className ?? ""}`}>
       <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground z-10 pointer-events-none" />
@@ -269,40 +287,73 @@ function ProfessorAutocomplete({
           onChange(e.target.value);
           fetchSuggestions(e.target.value);
         }}
-        onFocus={() => { if (suggestions.length > 0) setOpen(true); }}
+        onFocus={() => { if (suggestions.length > 0 || noResults) setOpen(true); }}
         autoComplete="off"
-        className="flex h-11 w-full rounded-md border border-input bg-background pl-9 pr-8 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className={`flex h-11 w-full rounded-md border bg-background pl-9 pr-8 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors ${confirmed ? "border-emerald-500/60" : "border-input"}`}
       />
       {loading && (
         <Loader2 className="absolute right-3 top-3 w-4 h-4 animate-spin text-muted-foreground pointer-events-none" />
       )}
+      {confirmed && !loading && (
+        <Check className="absolute right-3 top-3 w-4 h-4 text-emerald-400 pointer-events-none" />
+      )}
 
-      {open && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden"
-          style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
+      {showDropdown && (
+        <div
+          className="absolute top-full left-0 right-0 z-50 mt-1 rounded-xl overflow-hidden overflow-y-auto"
+          style={{ background: "#1A1A24", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 8px 32px rgba(0,0,0,0.4)", maxHeight: "320px" }}
+        >
           {suggestions.map((s, i) => (
             <button
               key={i}
               type="button"
               onMouseDown={() => {
                 onSelect(s.name, s.school);
+                setConfirmed(true);
                 setOpen(false);
                 setSuggestions([]);
+                setNoResults(false);
               }}
-              className="w-full text-left px-4 py-2.5 hover:bg-white/5 transition-colors flex items-center justify-between gap-3 border-b border-border/40 last:border-0"
+              className="w-full text-left px-4 py-3 hover:bg-white/5 transition-colors flex items-center justify-between gap-3 border-b border-white/5 last:border-0"
             >
               <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                <p className="text-sm font-semibold text-foreground truncate">{s.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{s.school}</p>
               </div>
-              {s.rating > 0 && (
-                <div className="flex items-center gap-1 shrink-0">
-                  <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                  <span className="text-xs font-bold text-foreground/60">{s.rating.toFixed(1)}</span>
-                </div>
-              )}
+              <div className="flex flex-col items-end gap-0.5 shrink-0">
+                {s.rating > 0 && (
+                  <span className="text-xs font-bold tabular-nums" style={{ color: ratingBadgeColor(s.rating) }}>
+                    ★ {s.rating.toFixed(1)}
+                  </span>
+                )}
+                {s.numRatings > 0 && (
+                  <span className="text-[10px] text-muted-foreground">({s.numRatings} ratings)</span>
+                )}
+              </div>
             </button>
           ))}
+
+          {noResults && (
+            <div className="px-5 py-6 text-center space-y-2">
+              <div className="text-3xl">🔍</div>
+              <p className="text-sm font-semibold text-foreground">No professors found</p>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
+                No results for "<span className="text-foreground/80">{value}</span>"
+                {university ? <> at "<span className="text-foreground/80">{university}</span>"</> : null}.{" "}
+                Try checking the spelling or search without a university to broaden results.
+              </p>
+              <button
+                type="button"
+                onMouseDown={() => {
+                  setOpen(false);
+                  onSearchAnyway?.();
+                }}
+                className="mt-1 text-xs font-semibold text-primary hover:underline"
+              >
+                Search anyway →
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -370,6 +421,7 @@ interface SingleSearchRowProps {
   onUniversityChange: (v: string) => void;
   onCourseCodeChange: (v: string) => void;
   onSelectSuggestion: (name: string, school: string) => void;
+  onSearchAnyway: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isPending: boolean;
 }
@@ -377,7 +429,7 @@ interface SingleSearchRowProps {
 function SingleSearchRow({
   professorName, university, courseCode,
   onProfessorChange, onUniversityChange, onCourseCodeChange,
-  onSelectSuggestion, onSubmit, isPending,
+  onSelectSuggestion, onSearchAnyway, onSubmit, isPending,
 }: SingleSearchRowProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-2.5">
@@ -386,9 +438,11 @@ function SingleSearchRow({
           value={professorName}
           onChange={onProfessorChange}
           onSelect={onSelectSuggestion}
+          onSearchAnyway={onSearchAnyway}
           placeholder="Professor Name"
           required
           className="flex-1"
+          university={university}
         />
         <div className="relative flex-1">
           <School className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
@@ -462,8 +516,10 @@ function CompareForm({
             value={name1}
             onChange={onName1Change}
             onSelect={onSelectProf1}
+            onSearchAnyway={() => onSelectProf1(name1, uni1)}
             placeholder="Professor name"
             required
+            university={uni1}
           />
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
@@ -495,8 +551,10 @@ function CompareForm({
             value={name2}
             onChange={onName2Change}
             onSelect={onSelectProf2}
+            onSearchAnyway={() => onSelectProf2(name2, uni2)}
             placeholder="Professor name"
             required
+            university={uni2}
           />
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
@@ -706,8 +764,8 @@ export default function Home() {
                 onName1Change={setCmpName1} onUni1Change={setCmpUni1}
                 onName2Change={setCmpName2} onUni2Change={setCmpUni2}
                 onCourseChange={setSharedCourse}
-                onSelectProf1={(name, school) => { setCmpName1(name); if (!cmpUni1) setCmpUni1(school); }}
-                onSelectProf2={(name, school) => { setCmpName2(name); if (!cmpUni2) setCmpUni2(school); }}
+                onSelectProf1={(name, school) => { setCmpName1(name); setCmpUni1(school); }}
+                onSelectProf2={(name, school) => { setCmpName2(name); setCmpUni2(school); }}
                 onSwap={handleSwap}
                 onSubmit={handleCompareBoth}
                 isPending={eitherPending}
@@ -757,10 +815,22 @@ export default function Home() {
             {comparedBoth && !eitherPending && (summarize1.isSuccess || summarize2.isSuccess) && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
                 {summarize1.isSuccess && summarize1.data && isNoData(summarize1.data) && (
-                  <NoDataState onSearch={triggerSingleSearch} />
+                  <NoDataState
+                    professorName={cmpName1}
+                    university={cmpUni1}
+                    onTryAgain={() => { summarize1.reset(); setComparedBoth(false); }}
+                    onRetryGroq={() => summarize1.mutate({ data: { professorName: cmpName1, university: cmpUni1, courseCode: sharedCourse || undefined } })}
+                    onSearch={triggerSingleSearch}
+                  />
                 )}
                 {summarize2.isSuccess && summarize2.data && isNoData(summarize2.data) && (
-                  <NoDataState onSearch={() => {}} />
+                  <NoDataState
+                    professorName={cmpName2}
+                    university={cmpUni2}
+                    onTryAgain={() => { summarize2.reset(); setComparedBoth(false); }}
+                    onRetryGroq={() => summarize2.mutate({ data: { professorName: cmpName2, university: cmpUni2, courseCode: sharedCourse || undefined } })}
+                    onSearch={triggerSingleSearch}
+                  />
                 )}
                 {bothReady && (
                   <CompareView
@@ -796,7 +866,8 @@ export default function Home() {
               <SingleSearchRow
                 professorName={name1} university={uni1} courseCode={course1}
                 onProfessorChange={setName1} onUniversityChange={setUni1} onCourseCodeChange={setCourse1}
-                onSelectSuggestion={(name, school) => { setName1(name); if (!uni1) setUni1(school); }}
+                onSelectSuggestion={(name, school) => { setName1(name); setUni1(school); }}
+                onSearchAnyway={handleSingleSearch as unknown as () => void}
                 onSubmit={handleSingleSearch} isPending={summarize1.isPending}
               />
               <StudentProfilePanel profile={studentProfile} onChange={setStudentProfile} />
@@ -831,7 +902,13 @@ export default function Home() {
                 )}
                 {summarize1.isSuccess && summarize1.data && (
                   isNoData(summarize1.data)
-                    ? <NoDataState onSearch={triggerSingleSearch} />
+                    ? <NoDataState
+                        professorName={name1}
+                        university={uni1}
+                        onTryAgain={() => { summarize1.reset(); setSearched1(false); setName1(""); setUni1(""); }}
+                        onRetryGroq={() => summarize1.mutate({ data: { professorName: name1, university: uni1, courseCode: course1 || undefined } })}
+                        onSearch={triggerSingleSearch}
+                      />
                     : <>
                         <ProfessorCard data={summarize1.data} />
                         <StudyPlanSection

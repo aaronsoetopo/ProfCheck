@@ -128,11 +128,15 @@ export async function fetchRmpData(
 
 router.get("/autocomplete", async (req, res) => {
   const q = ((req.query.q as string) ?? "").trim();
+  const uni = ((req.query.uni as string) ?? "").trim();
   if (q.length < 2) { res.json([]); return; }
   try {
     const teachers = await searchTeachers(q);
+    const filtered = uni
+      ? teachers.filter((t) => schoolMatches(t.school.name, uni))
+      : teachers;
     res.json(
-      teachers.slice(0, 8).map((t) => ({
+      filtered.slice(0, 8).map((t) => ({
         name: `${t.firstName} ${t.lastName}`,
         school: t.school.name,
         rating: t.avgRating,

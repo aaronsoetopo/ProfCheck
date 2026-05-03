@@ -1,0 +1,133 @@
+Add a smart professor autocomplete system that links professor 
+names to the selected university using the RMP scraper.
+
+1. ADD A NEW BACKEND ROUTE — POST /api/search-professors:
+   
+   app.post("/api/search-professors", async (req, res) => {
+     const { query, university } = req.body;
+     
+     // Only search if query is at least 2 characters
+     if (!query || query.length < 2) {
+       return res.json({ professors: [] });
+     }
+     
+     try {
+       // Use the RMP scraper to search professors
+       // Filter by university if provided
+       const results = await rmpScraper.searchProfessors({
+         professorName: query,
+         schoolName: university || ""
+       });
+       
+       // Return matched professors with their school confirmed
+       const professors = results
+         .filter(prof => {
+           if (!university) return true;
+           // Fuzzy match: check if school name contains 
+           // any significant word from the university input
+           const uniWords = university
+             .toLowerCase()
+             .split(" ")
+             .filter(w => w.length > 3);
+           const schoolLower = prof.school.name.toLowerCase();
+           return uniWords.some(word => schoolLower.includes(word));
+         })
+         .slice(0, 8)
+         .map(prof => ({
+           id: prof.id,
+           firstName: prof.firstName,
+           lastName: prof.lastName,
+           fullName: `${prof.firstName} ${prof.lastName}`,
+           school: prof.school.name,
+           department: prof.department || null,
+           avgRating: prof.avgRating,
+           numRatings: prof.numRatings
+         }));
+       
+       res.json({ professors });
+     } catch (err) {
+       console.error("Professor search error:", err);
+       res.json({ professors: [] });
+     }
+   });
+
+2. UPDATE THE FRONTEND PROFESSOR NAME INPUT — replace the 
+   plain text input with a smart autocomplete component:
+
+   a) When the user types 2+ characters in the professor 
+      name field, call POST /api/search-professors with 
+      { query: inputValue, university: universityInput }
+      Use a 300ms debounce to avoid too many calls.
+
+   b) Show a dropdown below the input with matching professors:
+      Each dropdown item shows:
+      - Full name in white, font-weight 600
+      - School name in muted color below (confirms university match)
+      - Rating badge on the right: 
+        "★ 4.2" in green if >= 4, amber if 2.5-3.9, red if below
+      - Number of ratings in muted text: "(51 ratings)"
+      
+      Style the dropdown:
+      background: #1A1A24,
+      border: 1px solid rgba(255,255,255,0.1),
+      border-radius: 12px,
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4),
+      max-height: 320px, overflow-y: auto
+
+   c) When user clicks a dropdown item:
+      - Fill the professor name input with their full name
+      - Auto-fill the university input with their exact 
+        school name from RMP (so it always matches)
+      - Store their RMP id for the API call
+      - Close the dropdown
+      - Show a green checkmark ✓ next to the input 
+        confirming the match
+
+   d) Close the dropdown when user clicks outside it 
+      (add a click-outside event listener).
+
+3. HANDLE NOT FOUND STATE — if /api/search-professors 
+   returns an empty array after the user has typed 3+ 
+   characters and selected a university, show inside 
+   the dropdown:
+   
+   A "not found" state card:
+   - Icon: 🔍
+   - Title: "No professors found"
+   - Subtitle: "No results for '[query]' at '[university]'. 
+     Try checking the spelling or search without a university 
+     to broaden results."
+   - A "Search anyway →" button that submits the typed name 
+     directly without RMP validation
+
+4. HANDLE MISMATCHED PROFESSOR + UNIVERSITY — in the main 
+   /api/summarize route, after fetching RMP data check:
+   
+   if (!rmpData || rmpData.numRatings === 0) {
+     return res.json({
+       noDataFound: true,
+       reason: "mismatch",
+       message: `We couldn't find "${professorName}" 
+                 at "${university}" on Rate My Professor. 
+                 Please check the spelling or select a 
+                 professor from the dropdown suggestions.`
+     });
+   }
+   
+   In the frontend, when noDataFound is true show a 
+   full-width error card:
+   - Background rgba(255,107,107,0.05)
+   - Border 1px solid rgba(255,107,107,0.2)
+   - Border-radius 20px, padding 32px, text-align center
+   - Icon: 🔍 at 48px
+   - Title (white, 20px, bold): "Professor not found"
+   - Message (muted, 14px): the reason message from API
+   - Two buttons side by side:
+     "Try again" (ghost button) — clears the form
+     "Search without RMP" (purple button) — retries 
+     using only Groq web knowledge as fallback
+
+5. ALSO UPDATE COMPARE MODE — apply the same autocomplete 
+   to both Professor A and Professor B name inputs in 
+   compare mode. Each input searches independently but 
+   both use the same university field if it is shared.
