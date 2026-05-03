@@ -19,6 +19,12 @@ import { useToast } from "@/hooks/use-toast";
 import ProfessorCard from "@/components/professor-card";
 import ProfessorCardSkeleton from "@/components/professor-card-skeleton";
 import CompareView from "@/components/compare-view";
+import NoDataState from "@/components/no-data-state";
+
+function isNoData(data: { noDataFound?: boolean; overallScore?: number | null } | undefined) {
+  if (!data) return false;
+  return data.noDataFound === true || data.overallScore == null || data.overallScore === 0;
+}
 
 const STATUS_MESSAGES = [
   "Searching Rate My Professors…",
@@ -180,6 +186,22 @@ export default function Home() {
     });
   };
 
+  const triggerSearch1 = (name: string, uni: string) => {
+    setName1(name);
+    setUni1(uni);
+    setSearched1(true);
+    summarize1.mutate({ data: { professorName: name, university: uni } });
+    updateUrl(compareMode ? { name, uni, compare: "1", name2: name2 || undefined, uni2: uni2 || undefined } : { name, uni });
+  };
+
+  const triggerSearch2 = (name: string, uni: string) => {
+    setName2(name);
+    setUni2(uni);
+    setSearched2(true);
+    summarize2.mutate({ data: { professorName: name, university: uni } });
+    updateUrl({ name: name1, uni: uni1, compare: "1", name2: name, uni2: uni });
+  };
+
   const handleShare = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -309,14 +331,18 @@ export default function Home() {
                       {summarize1.isPending || (searched1 && !summarize1.data) ? (
                         <ProfessorCardSkeleton />
                       ) : summarize1.isSuccess && summarize1.data ? (
-                        <ProfessorCard data={summarize1.data} />
+                        isNoData(summarize1.data)
+                          ? <NoDataState onSearch={triggerSearch1} />
+                          : <ProfessorCard data={summarize1.data} />
                       ) : null}
                     </div>
                     <div>
                       {summarize2.isPending ? (
                         <ProfessorCardSkeleton />
                       ) : summarize2.isSuccess && summarize2.data ? (
-                        <ProfessorCard data={summarize2.data} />
+                        isNoData(summarize2.data)
+                          ? <NoDataState onSearch={triggerSearch2} />
+                          : <ProfessorCard data={summarize2.data} />
                       ) : searched2 ? null : (
                         <div className="flex h-full min-h-64 items-center justify-center rounded-2xl border-2 border-dashed border-border text-muted-foreground text-sm">
                           Search a second professor above
@@ -377,7 +403,9 @@ export default function Home() {
                 </Card>
               )}
               {summarize1.isSuccess && summarize1.data && (
-                <ProfessorCard data={summarize1.data} />
+                isNoData(summarize1.data)
+                  ? <NoDataState onSearch={triggerSearch1} />
+                  : <ProfessorCard data={summarize1.data} />
               )}
             </div>
           )
