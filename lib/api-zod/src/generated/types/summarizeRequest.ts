@@ -9,4 +9,5 @@
 export interface SummarizeRequest {
   professorName: string;
   university: string;
+  courseCode?: string;
 }

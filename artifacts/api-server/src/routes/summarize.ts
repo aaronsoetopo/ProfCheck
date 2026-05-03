@@ -5,9 +5,7 @@ import { fetchRmpData } from "./search-professor";
 
 const router = Router();
 
-// Models that support Google Search grounding (Gemini 2.x only)
 const SEARCH_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite"];
-// Models for plain text generation (no web search needed)
 const SYNTHESIS_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash"];
 
 async function callGemini(
@@ -22,7 +20,7 @@ async function callGemini(
     try {
       const opts: Parameters<typeof genAI.getGenerativeModel>[0] = { model: modelName };
       if (useSearch) {
-        (opts as Record<string, unknown>).tools = [{ googleSearch: {} }];
+        (opts as unknown as Record<string, unknown>).tools = [{ googleSearch: {} }];
       }
       const model = genAI.getGenerativeModel(opts);
       const result = await model.generateContent(prompt);
@@ -30,9 +28,7 @@ async function callGemini(
     } catch (err) {
       lastErr = err;
       const status = (err as { status?: number }).status;
-      if (status === 429 || status === 503) {
-        continue; // rate-limited — try next model
-      }
+      if (status === 429 || status === 503) continue;
       throw err;
     }
   }
@@ -46,7 +42,6 @@ function extractJson(text: string): Record<string, unknown> {
   return JSON.parse(match[0]) as Record<string, unknown>;
 }
 
-// Build a response purely from RMP data when Gemini is unavailable
 function buildRmpOnlyResponse(
   teacher: {
     firstName: string;
@@ -80,15 +75,9 @@ function buildRmpOnlyResponse(
     .map((r) => r.comment as string)
     .filter(Boolean);
 
-  const topQuotes = comments.slice(0, 3).map((c) =>
-    c.length > 140 ? c.slice(0, 137) + "..." : c,
-  );
-  const pros = positiveComments.slice(0, 3).map((c) =>
-    c.length > 100 ? c.slice(0, 97) + "..." : c,
-  );
-  const cons = negativeComments.slice(0, 3).map((c) =>
-    c.length > 100 ? c.slice(0, 97) + "..." : c,
-  );
+  const topQuotes = comments.slice(0, 3).map((c) => (c.length > 140 ? c.slice(0, 137) + "..." : c));
+  const pros = positiveComments.slice(0, 3).map((c) => (c.length > 100 ? c.slice(0, 97) + "..." : c));
+  const cons = negativeComments.slice(0, 3).map((c) => (c.length > 100 ? c.slice(0, 97) + "..." : c));
 
   while (pros.length < 3) pros.push("Limited feedback in this category");
   while (cons.length < 3) cons.push("Limited feedback in this category");
@@ -108,6 +97,9 @@ function buildRmpOnlyResponse(
     studyStrategy: `${teacher.firstName} ${teacher.lastName} has a ${teacher.avgRating}/5.0 overall rating from ${teacher.numRatings} reviews on Rate My Professors, teaching ${teacher.department} at ${teacher.school.name}. Difficulty is rated ${teacher.avgDifficulty}/5.0.${teacher.wouldTakeAgainPercent !== -1 ? ` ${teacher.wouldTakeAgainPercent.toFixed(0)}% of students would take this professor again.` : ""}`,
     topQuotes,
     noDataFound: false,
+    courseSpecificRating: null,
+    courseSpecificTips: null,
+    shouldTakeCourse: null,
   };
 }
 
@@ -118,7 +110,11 @@ router.post("/summarize", async (req, res) => {
     return;
   }
 
-  const { professorName, university } = parsed.data;
+  const { professorName, university, courseCode } = parsed.data as {
+    professorName: string;
+    university: string;
+    courseCode?: string;
+  };
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -141,16 +137,20 @@ router.post("/summarize", async (req, res) => {
     req.log.warn({ err }, "RMP lookup failed, will use Gemini web search");
   }
 
-  // Step 2a: We have RMP data — try Gemini to synthesize prose, fall back to RMP-only response
+  // Step 2a: We have RMP data — synthesize with Gemini
   if (rmpResult) {
     const { teacher, ratings } = rmpResult;
-    const comments = ratings
-      .map((r) => r.comment)
-      .filter(Boolean)
-      .slice(0, 15)
-      .join("\n- ");
-
+    const comments = ratings.map((r) => r.comment).filter(Boolean).slice(0, 15).join("\n- ");
     const wouldTakeAgain = teacher.wouldTakeAgainPercent === -1 ? null : teacher.wouldTakeAgainPercent;
+
+    const courseFilter = courseCode
+      ? ratings.filter((r) => {
+          const c = (r.comment as string | null) ?? "";
+          const cl = (r.class as string | null) ?? "";
+          return c.toLowerCase().includes(courseCode.toLowerCase()) || cl.toLowerCase().includes(courseCode.toLowerCase());
+        })
+      : [];
+    const courseComments = courseFilter.map((r) => r.comment as string).filter(Boolean).slice(0, 8).join("\n- ");
 
     const rmpContext =
       `REAL Rate My Professors data for ${teacher.firstName} ${teacher.lastName} at ${teacher.school.name}:\n` +
@@ -160,12 +160,28 @@ router.post("/summarize", async (req, res) => {
       `Number of Ratings: ${teacher.numRatings}\n` +
       `Department: ${teacher.department}\n` +
       `Top Tags: ${teacher.teacherRatingTags.map((t) => t.tagName).join(", ")}\n` +
-      `\nStudent comments:\n- ${comments}`;
+      `\nAll student comments:\n- ${comments}` +
+      (courseCode && courseComments
+        ? `\n\nComments mentioning ${courseCode}:\n- ${courseComments}`
+        : "");
 
-    const prompt = `
-You have real Rate My Professors data below. Return ONLY a raw JSON object with NO markdown, no backticks.
+    const courseJsonFields = courseCode
+      ? `  "courseSpecificRating": <number 1.0-5.0 based on course-specific reviews, or null if no course-specific data>,
+  "courseSpecificTips": [exactly 3 specific tips for students taking ${courseCode} with this professor],
+  "shouldTakeCourse": {
+    "verdict": "<one of: Highly Recommended | Recommended | Neutral | Avoid | Depends on your goals>",
+    "reason": "<2-3 sentences explaining the verdict based on student reviews for ${courseCode}>",
+    "bestFor": "<who this course+professor combo is best for, e.g. 'Students who want deep understanding over easy grades'>",
+    "watchOut": "<biggest single warning from past students about ${courseCode} with this professor>"
+  }`
+      : `  "courseSpecificRating": null,
+  "courseSpecificTips": null,
+  "shouldTakeCourse": null`;
+
+    const prompt = `You have real Rate My Professors data below. Return ONLY a raw JSON object with NO markdown, no backticks.
 Use EXACTLY the numeric values provided — do not invent different numbers.
 Synthesize the student comments into tags, pros, cons, studyStrategy, and topQuotes.
+${courseCode ? `\nThe student is asking specifically about course ${courseCode}. Analyze course-specific comments carefully for the course fields.` : ""}
 
 ${rmpContext}
 
@@ -182,19 +198,24 @@ Return exactly this JSON (fill in all string/array fields):
   "cons": [exactly 3 specific cons students mention],
   "studyStrategy": "2-3 sentences of practical study advice based on how students describe this professor",
   "topQuotes": [exactly 3 direct or lightly paraphrased student quotes],
-  "noDataFound": false
+  "noDataFound": false,
+${courseJsonFields}
 }
 `;
 
     try {
       const text = await callGemini(apiKey, prompt, SYNTHESIS_MODELS, false);
       const data = extractJson(text);
-      // Always pin numeric fields to verified RMP values
       data.overallScore = teacher.avgRating;
       data.difficulty = teacher.avgDifficulty;
       data.wouldTakeAgain = wouldTakeAgain;
       data.numRatings = teacher.numRatings;
       data.noDataFound = false;
+      if (!courseCode) {
+        data.courseSpecificRating = null;
+        data.courseSpecificTips = null;
+        data.shouldTakeCourse = null;
+      }
       res.json(data);
       return;
     } catch (err) {
@@ -205,8 +226,25 @@ Return exactly this JSON (fill in all string/array fields):
   }
 
   // Step 2b: No RMP data — use Gemini with web search grounding
-  const prompt = `
-Search the web for student reviews of professor "${professorName}" at "${university}".
+  const courseSearch = courseCode
+    ? `Also search Reddit and student forums for "${professorName} ${courseCode} ${university} review". If reviews mention ${courseCode} specifically, prioritize those.`
+    : "";
+
+  const courseJsonSearch = courseCode
+    ? `  "courseSpecificRating": number (1.0-5.0 for ${courseCode} specifically, null if no data),
+  "courseSpecificTips": [exactly 3 tips for ${courseCode} with this professor],
+  "shouldTakeCourse": {
+    "verdict": "Highly Recommended | Recommended | Neutral | Avoid | Depends on your goals",
+    "reason": "2-3 sentences based on reviews for ${courseCode}",
+    "bestFor": "who this course+professor combo is best for",
+    "watchOut": "biggest warning from past students"
+  }`
+    : `  "courseSpecificRating": null,
+  "courseSpecificTips": null,
+  "shouldTakeCourse": null`;
+
+  const prompt = `Search ratemyprofessors.com for professor "${professorName}" at "${university}"${courseCode ? `. If reviews mention the course ${courseCode} specifically, prioritize those reviews.` : ""}.
+${courseSearch}
 Look at site:ratemyprofessors.com, Reddit, and any student forums.
 Return ONLY a raw JSON object with NO markdown, no backticks, no explanation:
 {
@@ -221,13 +259,19 @@ Return ONLY a raw JSON object with NO markdown, no backticks, no explanation:
   "cons": [exactly 3 strings],
   "studyStrategy": "2-3 sentence study tip",
   "topQuotes": [exactly 3 paraphrased student quotes],
-  "noDataFound": boolean (true only if zero reviews exist)
+  "noDataFound": boolean (true only if zero reviews exist),
+${courseJsonSearch}
 }
 `;
 
   try {
     const text = await callGemini(apiKey, prompt, SEARCH_MODELS, true);
     const data = extractJson(text);
+    if (!courseCode) {
+      data.courseSpecificRating = null;
+      data.courseSpecificTips = null;
+      data.shouldTakeCourse = null;
+    }
     res.json(data);
   } catch (err) {
     req.log.error({ err }, "All Gemini models failed");

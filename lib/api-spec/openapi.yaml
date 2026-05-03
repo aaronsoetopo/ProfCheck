@@ -97,6 +97,8 @@ components:
           type: string
         university:
           type: string
+        courseCode:
+          type: string
       required:
         - professorName
         - university
@@ -143,6 +145,33 @@ components:
             type: string
         noDataFound:
           type: boolean
+        courseSpecificRating:
+          type: number
+          minimum: 1
+          maximum: 5
+          nullable: true
+        courseSpecificTips:
+          type: array
+          nullable: true
+          items:
+            type: string
+        shouldTakeCourse:
+          type: object
+          nullable: true
+          properties:
+            verdict:
+              type: string
+            reason:
+              type: string
+            bestFor:
+              type: string
+            watchOut:
+              type: string
+          required:
+            - verdict
+            - reason
+            - bestFor
+            - watchOut
       required:
         - overallScore
         - difficulty

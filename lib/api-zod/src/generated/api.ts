@@ -27,6 +27,8 @@ export const getVerdictBodyProf1WouldTakeAgainMax = 100;
 
 export const getVerdictBodyProf1NumRatingsMin = 0;
 
+export const getVerdictBodyProf1CourseSpecificRatingMax = 5;
+
 export const getVerdictBodyProf2OverallScoreMax = 5;
 
 export const getVerdictBodyProf2DifficultyMax = 5;
@@ -35,6 +37,8 @@ export const getVerdictBodyProf2WouldTakeAgainMin = 0;
 export const getVerdictBodyProf2WouldTakeAgainMax = 100;
 
 export const getVerdictBodyProf2NumRatingsMin = 0;
+
+export const getVerdictBodyProf2CourseSpecificRatingMax = 5;
 
 export const GetVerdictBody = zod.object({
   prof1: zod.object({
@@ -54,6 +58,20 @@ export const GetVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    courseSpecificRating: zod
+      .number()
+      .min(1)
+      .max(getVerdictBodyProf1CourseSpecificRatingMax)
+      .nullish(),
+    courseSpecificTips: zod.array(zod.string()).nullish(),
+    shouldTakeCourse: zod
+      .object({
+        verdict: zod.string(),
+        reason: zod.string(),
+        bestFor: zod.string(),
+        watchOut: zod.string(),
+      })
+      .nullish(),
   }),
   prof2: zod.object({
     professorName: zod.string().optional(),
@@ -72,6 +90,20 @@ export const GetVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    courseSpecificRating: zod
+      .number()
+      .min(1)
+      .max(getVerdictBodyProf2CourseSpecificRatingMax)
+      .nullish(),
+    courseSpecificTips: zod.array(zod.string()).nullish(),
+    shouldTakeCourse: zod
+      .object({
+        verdict: zod.string(),
+        reason: zod.string(),
+        bestFor: zod.string(),
+        watchOut: zod.string(),
+      })
+      .nullish(),
   }),
 });
 
@@ -86,6 +118,7 @@ export const GetVerdictResponse = zod.object({
 export const SummarizeProfessorBody = zod.object({
   professorName: zod.string(),
   university: zod.string(),
+  courseCode: zod.string().optional(),
 });
 
 export const summarizeProfessorResponseOverallScoreMax = 5;
@@ -96,6 +129,8 @@ export const summarizeProfessorResponseWouldTakeAgainMin = 0;
 export const summarizeProfessorResponseWouldTakeAgainMax = 100;
 
 export const summarizeProfessorResponseNumRatingsMin = 0;
+
+export const summarizeProfessorResponseCourseSpecificRatingMax = 5;
 
 export const SummarizeProfessorResponse = zod.object({
   professorName: zod.string().optional(),
@@ -120,4 +155,18 @@ export const SummarizeProfessorResponse = zod.object({
   studyStrategy: zod.string(),
   topQuotes: zod.array(zod.string()),
   noDataFound: zod.boolean().optional(),
+  courseSpecificRating: zod
+    .number()
+    .min(1)
+    .max(summarizeProfessorResponseCourseSpecificRatingMax)
+    .nullish(),
+  courseSpecificTips: zod.array(zod.string()).nullish(),
+  shouldTakeCourse: zod
+    .object({
+      verdict: zod.string(),
+      reason: zod.string(),
+      bestFor: zod.string(),
+      watchOut: zod.string(),
+    })
+    .nullish(),
 });

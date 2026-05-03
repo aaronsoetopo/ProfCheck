@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProfessorSummaryShouldTakeCourse } from "./professorSummaryShouldTakeCourse";
 
 export interface ProfessorSummary {
   professorName?: string;
@@ -32,4 +33,11 @@ export interface ProfessorSummary {
   studyStrategy: string;
   topQuotes: string[];
   noDataFound?: boolean;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  courseSpecificRating?: number | null;
+  courseSpecificTips?: string[] | null;
+  shouldTakeCourse?: ProfessorSummaryShouldTakeCourse;
 }

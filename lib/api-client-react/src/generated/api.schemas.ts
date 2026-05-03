@@ -12,7 +12,15 @@ export interface HealthStatus {
 export interface SummarizeRequest {
   professorName: string;
   university: string;
+  courseCode?: string;
 }
+
+export type ProfessorSummaryShouldTakeCourse = {
+  verdict: string;
+  reason: string;
+  bestFor: string;
+  watchOut: string;
+} | null;
 
 export interface ProfessorSummary {
   professorName?: string;
@@ -40,6 +48,13 @@ export interface ProfessorSummary {
   studyStrategy: string;
   topQuotes: string[];
   noDataFound?: boolean;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  courseSpecificRating?: number | null;
+  courseSpecificTips?: string[] | null;
+  shouldTakeCourse?: ProfessorSummaryShouldTakeCourse;
 }
 
 export interface VerdictRequest {

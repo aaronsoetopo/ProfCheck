@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Lightbulb, Quote } from "lucide-react";
+import { CheckCircle, XCircle, Lightbulb, Quote, Hash, ThumbsUp, ThumbsDown, Minus, AlertTriangle, Target } from "lucide-react";
 import type { ProfessorSummary } from "@workspace/api-client-react";
 
 const R = 72;
@@ -50,19 +50,17 @@ function ScoreDial({ score }: { score: number }) {
   );
 }
 
-function MetricPill({
-  label,
-  value,
-  color = "default",
-}: {
+function MetricPill({ label, value, color = "default" }: {
   label: string;
   value: string;
-  color?: "default" | "amber" | "blue";
+  color?: "default" | "amber" | "blue" | "green" | "purple";
 }) {
   const colorMap = {
     default: "bg-slate-100 text-slate-800",
     amber: "bg-amber-50 text-amber-800 border border-amber-200",
     blue: "bg-blue-50 text-blue-800 border border-blue-200",
+    green: "bg-green-50 text-green-800 border border-green-200",
+    purple: "bg-purple-50 text-purple-800 border border-purple-200",
   };
   return (
     <div className={`flex flex-col items-center px-3 sm:px-5 py-2 sm:py-3 rounded-2xl ${colorMap[color]}`}>
@@ -72,16 +70,37 @@ function MetricPill({
   );
 }
 
+const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; classes: string }> = {
+  "Highly Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-green-100 text-green-800 border-green-300" },
+  "Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  "Neutral": { icon: <Minus className="w-4 h-4" />, classes: "bg-slate-100 text-slate-700 border-slate-300" },
+  "Avoid": { icon: <ThumbsDown className="w-4 h-4" />, classes: "bg-red-100 text-red-800 border-red-300" },
+  "Depends on your goals": { icon: <Minus className="w-4 h-4" />, classes: "bg-amber-100 text-amber-800 border-amber-300" },
+};
+
 interface ProfessorCardProps {
   data: ProfessorSummary & {
     professorName?: string;
     university?: string;
     numRatings?: number;
     noDataFound?: boolean;
+    courseSpecificRating?: number | null;
+    courseSpecificTips?: string[] | null;
+    shouldTakeCourse?: {
+      verdict: string;
+      reason: string;
+      bestFor: string;
+      watchOut: string;
+    } | null;
   };
 }
 
 export default function ProfessorCard({ data }: ProfessorCardProps) {
+  const hasCourse = !!(data.courseSpecificRating || data.courseSpecificTips || data.shouldTakeCourse);
+  const verdictCfg = data.shouldTakeCourse
+    ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
+    : null;
+
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto">
       {/* Header */}
@@ -100,7 +119,6 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
       {/* Score + Metrics row */}
       <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8 bg-card border rounded-2xl p-4 sm:p-6 shadow-sm">
-        {/* Dial */}
         <div className="flex flex-col items-center gap-1 sm:gap-2 shrink-0">
           <ScoreDial score={data.overallScore} />
           <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -110,7 +128,6 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
         <div className="hidden sm:block w-px h-32 bg-border" />
 
-        {/* Metrics + Tags */}
         <div className="flex-1 w-full space-y-3 sm:space-y-5">
           <div className="flex flex-wrap gap-2 sm:gap-3 justify-center sm:justify-start">
             <MetricPill label="Difficulty" value={`${data.difficulty.toFixed(1)}/5`} color="amber" />
@@ -123,20 +140,73 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
               label="Total Reviews"
               value={data.numRatings != null ? data.numRatings.toString() : `${data.tags.length} tags`}
             />
+            {data.courseSpecificRating != null && (
+              <MetricPill
+                label="Course Rating"
+                value={`${data.courseSpecificRating.toFixed(1)}/5`}
+                color="purple"
+              />
+            )}
           </div>
 
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {data.tags.map((tag: string, i: number) => (
-              <span
-                key={i}
-                className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-secondary/15 text-secondary-foreground border border-secondary/30"
-              >
+              <span key={i} className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-secondary/15 text-secondary-foreground border border-secondary/30">
                 {tag}
               </span>
             ))}
           </div>
         </div>
       </div>
+
+      {/* shouldTakeCourse verdict card */}
+      {data.shouldTakeCourse && verdictCfg && (
+        <div className="rounded-2xl border-2 bg-card p-4 sm:p-5 space-y-4 shadow-sm" style={{ borderColor: "currentColor" }}>
+          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-semibold text-sm ${verdictCfg.classes}`}>
+            {verdictCfg.icon}
+            {data.shouldTakeCourse.verdict}
+          </div>
+
+          <p className="text-foreground/80 text-sm leading-relaxed">{data.shouldTakeCourse.reason}</p>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="flex gap-2.5 items-start">
+              <Target className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-0.5">Best For</p>
+                <p className="text-sm text-foreground/80">{data.shouldTakeCourse.bestFor}</p>
+              </div>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-0.5">Watch Out</p>
+                <p className="text-sm text-foreground/80">{data.shouldTakeCourse.watchOut}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Course-specific tips */}
+      {data.courseSpecificTips && data.courseSpecificTips.length > 0 && (
+        <div className="rounded-2xl border border-purple-200 bg-purple-50 p-4 sm:p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 shrink-0" />
+            <h3 className="font-semibold text-purple-900 text-xs sm:text-sm uppercase tracking-wider">
+              Course-Specific Tips
+            </h3>
+          </div>
+          <ul className="space-y-2 sm:space-y-3">
+            {data.courseSpecificTips.map((tip, i) => (
+              <li key={i} className="flex gap-2 sm:gap-3 items-start">
+                <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-purple-500 shrink-0 mt-0.5" />
+                <span className="text-purple-900/80 text-xs sm:text-sm leading-relaxed">{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Pros & Cons */}
       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
@@ -153,7 +223,6 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
             ))}
           </ul>
         </div>
-
         <div className="bg-red-50 border border-red-100 rounded-2xl p-4 sm:p-5">
           <h3 className="font-semibold text-red-800 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
             Watch Out For
@@ -192,8 +261,7 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
               key={i}
               className="relative rounded-2xl p-4 sm:p-5 bg-card border border-border shadow-sm overflow-hidden"
               style={{
-                backgroundImage:
-                  "repeating-linear-gradient(transparent, transparent 27px, #e8e8e8 27px, #e8e8e8 28px)",
+                backgroundImage: "repeating-linear-gradient(transparent, transparent 27px, #e8e8e8 27px, #e8e8e8 28px)",
                 backgroundPositionY: "36px",
               }}
             >
