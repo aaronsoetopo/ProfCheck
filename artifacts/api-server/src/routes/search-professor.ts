@@ -11,7 +11,7 @@ async function geminiGoogleSearchFallback(
 ): Promise<Record<string, unknown>> {
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({
-    model: "gemini-1.5-flash",
+    model: "gemini-2.0-flash",
     tools: [{ googleSearch: {} }],
   } as Parameters<typeof genAI.getGenerativeModel>[0]);
 
@@ -69,13 +69,11 @@ router.post("/search-professor", async (req, res) => {
 
     req.log.info({ professorName, university }, "Starting Apify scraper");
 
-    const runClient = client.actor("parseforge/rate-my-professors-scraper").start({
+    const run = await client.actor("parseforge/rate-my-professors-scraper").call({
       professorSearchQuery: professorName,
       professorSchoolQuery: university,
       maxItems: 1,
     });
-
-    const run = await (await runClient).waitForFinish();
 
     const { items } = await client.dataset(run.defaultDatasetId).listItems();
     req.log.info({ count: items.length }, "Apify scraper finished");
