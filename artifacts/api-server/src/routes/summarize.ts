@@ -1,59 +1,28 @@
 import { Router } from "express";
 import { SummarizeProfessorBody } from "@workspace/api-zod";
-import { fetchRmpProfessor } from "./search-professor";
-import { callGemini, parseResponse, validate, ValidationResult } from "../lib/gemini";
+import { callGemini, parseResponse, validate, coerce } from "../lib/gemini";
 
 const router = Router();
 
-function buildGeminiPrompt(professorName: string, university: string): string {
+function buildPrompt(professorName: string, university: string): string {
+  const uniShort = university.split(/\s+/).slice(0, 2).join(" ");
   return (
-    `Search for site:ratemyprofessors.com ${professorName} ${university}, plus Reddit, plus any student forum. ` +
-    `If the university name is partial or informal (like "Cal Poly" instead of "California Polytechnic State University"), try multiple variations of the university name in the search. ` +
-    `Synthesize all reviews you find and return ONLY a valid JSON object with NO markdown, no code fences, just raw JSON. ` +
-    `The JSON must have EXACTLY these fields with EXACTLY these types — do not deviate:\n` +
-    `- overallScore: a JSON number (e.g. 3.8), NOT a string — never wrap in quotes\n` +
-    `- difficulty: a JSON number (e.g. 2.5), NOT a string\n` +
-    `- wouldTakeAgain: a JSON integer (e.g. 72), NOT a string\n` +
-    `- tags: an array of EXACTLY 5 non-empty strings\n` +
-    `- pros: an array of EXACTLY 3 non-empty strings\n` +
-    `- cons: an array of EXACTLY 3 non-empty strings\n` +
-    `- studyStrategy: a single non-empty paragraph string of actionable advice for students\n` +
-    `- topQuotes: an array of EXACTLY 3 non-empty paraphrased student quote strings — this field is REQUIRED and must never be empty or omitted\n` +
-    `If data is truly insufficient to fill a field, use a reasonable placeholder. Only set noDataFound: true if the professor cannot be found at all.`
+    `Search site:ratemyprofessors.com for ${professorName} at ${university}. ` +
+    `Also search Reddit r/${uniShort} and any student forums. ` +
+    `Extract real rating numbers if visible in search results. ` +
+    `Return ONLY raw JSON (no markdown) with: overallScore (1-5), difficulty (1-5), ` +
+    `wouldTakeAgainPercent (0-100), numRatings (integer), tags (array of 5), ` +
+    `pros (array of 3), cons (array of 3), studyStrategy (string), ` +
+    `topQuotes (array of 3). If no data found set noDataFound: true.`
   );
 }
 
 function buildRetryPrompt(original: string, issues: string[]): string {
   return (
-    `Your previous response had these validation issues:\n${issues.map((i) => `- ${i}`).join("\n")}\n\n` +
-    `Please try again. Return ONLY raw JSON — no markdown, no code fences. ` +
+    `Your previous response had these issues:\n${issues.map((i) => `- ${i}`).join("\n")}\n\n` +
+    `Try again. Return ONLY raw JSON — no markdown, no code fences.\n` +
     `Original request: ${original}`
   );
-}
-
-async function summarizeWithGemini(
-  professorName: string,
-  university: string,
-  apiKey: string,
-  rmpNode: Record<string, unknown> | null,
-  log: { warn: (obj: object, msg: string) => void },
-): Promise<Record<string, unknown>> {
-  const basePrompt = buildGeminiPrompt(professorName, university);
-  const prompt = rmpNode
-    ? `Here is data already retrieved from Rate My Professors for ${professorName} at ${university}:\n${JSON.stringify(rmpNode, null, 2)}\n\nUse this data as your primary source. Also search for additional context: ${basePrompt}`
-    : basePrompt;
-
-  const text1 = await callGemini(apiKey, prompt);
-  let data = parseResponse(text1);
-  const check1: ValidationResult = validate(data);
-
-  if (check1.valid) return data;
-
-  log.warn({ issues: check1.issues }, "Gemini response failed validation, retrying");
-  const text2 = await callGemini(apiKey, buildRetryPrompt(basePrompt, check1.issues));
-  data = parseResponse(text2);
-
-  return data;
 }
 
 router.post("/summarize", async (req, res) => {
@@ -72,16 +41,22 @@ router.post("/summarize", async (req, res) => {
     return;
   }
 
-  let rmpNode: Record<string, unknown> | null = null;
-  try {
-    rmpNode = await fetchRmpProfessor(professorName, university);
-    req.log.info({ found: !!rmpNode }, "RMP lookup complete");
-  } catch (err) {
-    req.log.warn({ err }, "RMP lookup failed, falling back to Gemini");
-  }
+  const prompt = buildPrompt(professorName, university);
 
   try {
-    const data = await summarizeWithGemini(professorName, university, apiKey, rmpNode, req.log);
+    // First attempt
+    const text1 = await callGemini(apiKey, prompt);
+    let data = parseResponse(text1);
+    coerce(data);
+    const check1 = validate(data);
+
+    if (!check1.valid) {
+      req.log.warn({ issues: check1.issues }, "Gemini response failed validation, retrying");
+      const text2 = await callGemini(apiKey, buildRetryPrompt(prompt, check1.issues));
+      data = parseResponse(text2);
+      coerce(data);
+    }
+
     res.json(data);
   } catch (err) {
     if (err instanceof SyntaxError) {
