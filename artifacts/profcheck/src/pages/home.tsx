@@ -238,26 +238,25 @@ export default function Home() {
 
           <div className="flex items-center gap-2">
             {showShare && (
-              <Button variant="outline" size="sm" className="gap-2" onClick={handleShare}>
+              <Button variant="outline" size="sm" className="gap-1.5 px-2.5 sm:px-3" onClick={handleShare}>
                 {copied ? (
-                  <><Check className="w-4 h-4 text-green-600" /> Copied!</>
+                  <><Check className="w-4 h-4 text-green-600" /><span className="hidden sm:inline">Copied!</span></>
                 ) : (
-                  <><Share2 className="w-4 h-4" /> Share</>
+                  <><Share2 className="w-4 h-4" /><span className="hidden sm:inline">Share</span></>
                 )}
               </Button>
             )}
             <Button
               variant={compareMode ? "default" : "outline"}
               size="sm"
-              className={`gap-2 transition-all ${compareMode ? "bg-primary text-primary-foreground" : ""}`}
+              className={`gap-1.5 px-2.5 sm:px-3 transition-all ${compareMode ? "bg-primary text-primary-foreground" : ""}`}
               onClick={handleToggleCompare}
             >
               <Scale className="w-4 h-4" />
-              {compareMode ? (
-                <> Compare Mode <X className="w-3.5 h-3.5 ml-1 opacity-70" /> </>
-              ) : (
-                "Compare Profs"
-              )}
+              <span className="hidden sm:inline">
+                {compareMode ? "Compare Mode" : "Compare Profs"}
+              </span>
+              {compareMode && <X className="w-3.5 h-3.5 opacity-70" />}
             </Button>
           </div>
         </div>
@@ -268,10 +267,10 @@ export default function Home() {
         <div className={`mx-auto mb-8 ${compareMode ? "max-w-4xl" : "max-w-2xl"}`}>
           {!compareMode && (
             <>
-              <h1 className="font-serif text-4xl md:text-5xl font-bold text-center mb-4 text-foreground">
+              <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-center mb-4 text-foreground">
                 Honest intel. <br /> Better registration.
               </h1>
-              <p className="text-muted-foreground text-center mb-8 text-lg">
+              <p className="text-muted-foreground text-center mb-6 sm:mb-8 text-base sm:text-lg">
                 Search for a professor to get an AI-powered summary of real student reviews. No fluff, just facts.
               </p>
             </>
