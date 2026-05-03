@@ -1,75 +1,40 @@
 import { Router } from "express";
+import { callGemini, parseResponse } from "../lib/gemini";
 
 const router = Router();
 
 const RMP_GRAPHQL_URL = "https://www.ratemyprofessors.com/graphql";
 
-const STRIP_SUFFIXES = [
-  "university",
-  "college",
-  "institute",
-  "institution",
-  "school",
-  "of technology",
-  "of science",
-  "of arts",
-];
+const RMP_HEADERS = {
+  "Content-Type": "application/json",
+  Authorization: "Basic dGVzdDp0ZXN0",
+  "User-Agent": "Mozilla/5.0",
+  Referer: "https://www.ratemyprofessors.com/",
+  Origin: "https://www.ratemyprofessors.com",
+};
 
-function fuzzyUniversityTokens(university: string): string[] {
-  const base = university.trim();
-  const lower = base.toLowerCase();
+type RmpNode = Record<string, unknown>;
 
-  // Build a stripped version with common suffixes removed
-  let stripped = lower;
-  for (const suffix of STRIP_SUFFIXES) {
-    stripped = stripped.replace(new RegExp(`\\b${suffix}\\b`, "g"), "").trim();
-  }
-  // Remove trailing commas, dashes, whitespace
-  stripped = stripped.replace(/[,\-]+$/, "").trim();
-
-  const variants = new Set<string>();
-  variants.add(base);
-  if (stripped && stripped !== lower) {
-    variants.add(stripped);
-  }
-
-  // Also add first two significant words as a short form (e.g. "Cal Poly")
-  const words = stripped.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    variants.add(words.slice(0, 2).join(" "));
-  }
-
-  return [...variants];
-}
-
-function schoolMatches(schoolName: string, university: string): boolean {
-  const schoolLower = schoolName.toLowerCase();
-  const tokens = fuzzyUniversityTokens(university);
-  return tokens.some((token) => schoolLower.includes(token.toLowerCase()));
-}
-
-const buildQuery = (professorName: string, schoolName: string) => ({
-  query: `
-    query {
-      newSearch {
-        teachers(query: { text: "${professorName}", schoolName: "${schoolName}" }) {
-          edges {
-            node {
-              firstName
-              lastName
-              school { name }
-              avgRating
-              avgDifficulty
-              wouldTakeAgainPercent
-              numRatings
-              teacherRatingTags { tagName tagCount }
-              ratings(first: 10) {
-                edges {
-                  node {
-                    comment
-                    qualityRating
-                    difficultyRatingRounded
-                    class
+function buildQuery(text: string) {
+  return {
+    query: `
+      query {
+        newSearch {
+          teachers(query: { text: "${text}" }, first: 5) {
+            edges {
+              node {
+                id
+                firstName
+                lastName
+                avgRating
+                avgDifficulty
+                wouldTakeAgainPercent
+                numRatings
+                school { name }
+                teacherRatingTags { tagName tagCount }
+                ratings(first: 8) {
+                  edges {
+                    node { comment qualityRating difficultyRatingRounded }
                   }
                 }
               }
@@ -77,32 +42,35 @@ const buildQuery = (professorName: string, schoolName: string) => ({
           }
         }
       }
-    }
-  `,
-});
+    `,
+  };
+}
 
-const RMP_HEADERS = {
-  "Content-Type": "application/json",
-  Authorization: "Basic dGVzdDp0ZXN0",
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-  Origin: "https://www.ratemyprofessors.com",
-  Referer: "https://www.ratemyprofessors.com/",
-  Accept: "application/json",
-  "Accept-Language": "en-US,en;q=0.9",
-};
+function schoolContainsUniversity(schoolName: string, university: string): boolean {
+  const schoolLower = schoolName.toLowerCase();
+  const words = university.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  return words.some((word) => schoolLower.includes(word));
+}
 
-type RmpNode = Record<string, unknown>;
+export async function fetchRmpProfessor(
+  professorName: string,
+  university: string,
+): Promise<RmpNode | null> {
+  const searchText = `${professorName} ${university}`;
+  console.log(`[RMP] Fetching: "${searchText}"`);
 
-async function queryRmp(professorName: string, schoolName: string): Promise<RmpNode[]> {
   const response = await fetch(RMP_GRAPHQL_URL, {
     method: "POST",
     headers: RMP_HEADERS,
-    body: JSON.stringify(buildQuery(professorName, schoolName)),
+    body: JSON.stringify(buildQuery(searchText)),
   });
 
+  console.log(`[RMP] HTTP status: ${response.status}`);
+
   if (!response.ok) {
-    throw new Error(`RMP responded with ${response.status}: ${await response.text()}`);
+    const body = await response.text();
+    console.log(`[RMP] Error body: ${body}`);
+    throw new Error(`RMP responded with ${response.status}`);
   }
 
   const json = (await response.json()) as {
@@ -114,47 +82,49 @@ async function queryRmp(professorName: string, schoolName: string): Promise<RmpN
     errors?: { message: string }[];
   };
 
+  console.log(`[RMP] GraphQL errors: ${JSON.stringify(json.errors ?? [])}`);
+
   if (json.errors?.length) {
     throw new Error(`RMP GraphQL errors: ${json.errors.map((e) => e.message).join(", ")}`);
   }
 
-  return json?.data?.newSearch?.teachers?.edges?.map((e) => e.node) ?? [];
-}
+  const edges = json?.data?.newSearch?.teachers?.edges ?? [];
+  console.log(`[RMP] Found ${edges.length} result(s)`);
 
-export async function fetchRmpProfessor(
-  professorName: string,
-  university: string,
-): Promise<RmpNode | null> {
-  const searchVariants = fuzzyUniversityTokens(university);
+  if (edges.length === 0) return null;
 
-  let allNodes: RmpNode[] = [];
-
-  // Try each university variant, stop as soon as we get results
-  for (const variant of searchVariants) {
-    try {
-      const nodes = await queryRmp(professorName, variant);
-      if (nodes.length > 0) {
-        allNodes = nodes;
-        break;
-      }
-    } catch {
-      // Try next variant
-    }
-  }
-
-  if (allNodes.length === 0) return null;
-
-  // Prefer a node whose school name contains the university input
-  const matched = allNodes.find((node) => {
-    const school = (node.school as { name?: string } | null)?.name ?? "";
-    return schoolMatches(school, university);
+  // Try to find a node whose school name matches the university input
+  const matched = edges.find((e) => {
+    const school = (e.node.school as { name?: string } | null)?.name ?? "";
+    const match = schoolContainsUniversity(school, university);
+    console.log(`[RMP] Checking school "${school}" against "${university}": ${match}`);
+    return match;
   });
 
-  const best = matched ?? allNodes[0];
-  const numRatings = typeof best.numRatings === "number" ? best.numRatings : 0;
-  if (numRatings === 0) return null;
+  const best = matched ?? edges[0];
+  console.log(`[RMP] Selected: ${JSON.stringify({ firstName: best.node.firstName, lastName: best.node.lastName, school: best.node.school, numRatings: best.node.numRatings })}`);
 
-  return best;
+  const numRatings = typeof best.node.numRatings === "number" ? best.node.numRatings : 0;
+  if (numRatings === 0) {
+    console.log(`[RMP] numRatings is 0, will fall back`);
+    return null;
+  }
+
+  return best.node;
+}
+
+async function geminiFallback(
+  professorName: string,
+  university: string,
+  apiKey: string,
+): Promise<RmpNode> {
+  console.log(`[Gemini] Falling back to Gemini for "${professorName}" at "${university}"`);
+  const prompt =
+    `Search ratemyprofessors.com and Reddit for reviews of professor ${professorName} at ${university}. ` +
+    `Return JSON with: overallScore, difficulty, wouldTakeAgainPercent, tags (5 items), pros (3 items), cons (3 items), studyStrategy, topQuotes (3 items).`;
+  const text = await callGemini(apiKey, prompt);
+  console.log(`[Gemini] Raw response: ${text.slice(0, 300)}`);
+  return parseResponse(text);
 }
 
 router.post("/search-professor", async (req, res) => {
@@ -168,17 +138,39 @@ router.post("/search-professor", async (req, res) => {
     return;
   }
 
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  let rmpNode: RmpNode | null = null;
+  let rmpFailed = false;
+
   try {
-    const node = await fetchRmpProfessor(professorName, university);
-    if (!node) {
-      res.status(404).json({ error: "Professor not found on Rate My Professors" });
+    rmpNode = await fetchRmpProfessor(professorName, university);
+  } catch (err) {
+    console.log(`[RMP] GraphQL call failed: ${String(err)}`);
+    rmpFailed = true;
+  }
+
+  // Fall back to Gemini if RMP failed, returned nothing, or numRatings === 0
+  if (!rmpNode) {
+    console.log(`[RMP] No usable result (failed=${rmpFailed}), triggering Gemini fallback`);
+    if (!apiKey) {
+      req.log.error("GEMINI_API_KEY is not set");
+      res.status(500).json({ error: "No RMP data and GEMINI_API_KEY not set" });
       return;
     }
-    res.json(node);
-  } catch (err) {
-    req.log.error({ err }, "RMP GraphQL error");
-    res.status(500).json({ error: "Failed to query Rate My Professors" });
+    try {
+      const geminiData = await geminiFallback(professorName, university, apiKey);
+      res.json({ source: "gemini", ...geminiData });
+      return;
+    } catch (err) {
+      req.log.error({ err }, "Gemini fallback failed");
+      res.status(500).json({ error: "Search failed: both RMP and Gemini are unavailable" });
+      return;
+    }
   }
+
+  console.log(`[RMP] Returning RMP node`);
+  res.json({ source: "rmp", ...rmpNode });
 });
 
 export default router;
