@@ -97,6 +97,45 @@ function computeRatingBreakdown(ratings: Record<string, unknown>[]) {
   };
 }
 
+// Keywords to derive tags from review text when RMP tags are generic
+const TAG_PATTERNS: { tag: string; keywords: string[] }[] = [
+  { tag: "Clear Explanations", keywords: ["clear", "explains well", "easy to understand", "straightforward"] },
+  { tag: "Tough Grader", keywords: ["tough grader", "hard grader", "strict", "harsh", "curved", "difficult grader"] },
+  { tag: "Lots of Homework", keywords: ["homework", "assignments", "a lot of work", "heavy workload"] },
+  { tag: "Attendance Mandatory", keywords: ["attendance", "must attend", "takes attendance", "participation"] },
+  { tag: "Extra Credit", keywords: ["extra credit", "bonus"] },
+  { tag: "Test Heavy", keywords: ["tests", "exams", "quizzes", "midterms", "finals"] },
+  { tag: "Group Projects", keywords: ["group project", "group work", "team project"] },
+  { tag: "Inspirational", keywords: ["inspiring", "passionate", "enthusiastic", "motivating"] },
+  { tag: "Helpful Outside Class", keywords: ["office hours", "available", "approachable", "responds to email"] },
+  { tag: "Caring", keywords: ["caring", "kind", "supportive", "understanding", "nice professor"] },
+  { tag: "Lecture Heavy", keywords: ["lectures", "lecture notes", "slides", "powerpoint"] },
+  { tag: "Skip if Possible", keywords: ["avoid", "skip", "wouldn't recommend", "do not take"] },
+];
+
+function deriveTagsFromComments(comments: string[]): string[] {
+  const allText = comments.join(" ").toLowerCase();
+  const found: string[] = [];
+  for (const { tag, keywords } of TAG_PATTERNS) {
+    if (keywords.some((kw) => allText.includes(kw))) {
+      found.push(tag);
+      if (found.length >= 5) break;
+    }
+  }
+  return found;
+}
+
+function extractMainComplaint(comment: string): string {
+  if (!comment || comment.length < 10) return "Negative review";
+  // Take first sentence or first 60 chars, whichever is shorter
+  const firstSentence = comment.split(/[.!?]/)[0]?.trim() ?? comment;
+  if (firstSentence.length <= 60) return firstSentence;
+  // Trim to last full word within 60 chars
+  const trimmed = firstSentence.slice(0, 60);
+  const lastSpace = trimmed.lastIndexOf(" ");
+  return lastSpace > 20 ? trimmed.slice(0, lastSpace) : trimmed;
+}
+
 function buildRmpOnlyResponse(
   teacher: {
     firstName: string;
@@ -111,15 +150,21 @@ function buildRmpOnlyResponse(
   },
   ratings: Record<string, unknown>[],
 ): Record<string, unknown> {
-  const tags = teacher.teacherRatingTags
+  // Filter out generic "Reviewed" placeholder tags from RMP
+  const realTags = teacher.teacherRatingTags
+    .filter((t) => t.tagName && t.tagName.toLowerCase() !== "reviewed")
     .sort((a, b) => b.tagCount - a.tagCount)
     .slice(0, 5)
     .map((t) => t.tagName);
 
-  const comments = ratings
+  const allComments = ratings
     .map((r) => r.comment as string)
-    .filter((c) => c && c.length > 20)
-    .slice(0, 10);
+    .filter((c) => c && c.length > 20);
+
+  // If RMP didn't give us real tags, derive them from review text
+  const tags = realTags.length >= 2
+    ? realTags
+    : deriveTagsFromComments(allComments);
 
   const goodReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr >= 4; });
   const badReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr <= 2; });
@@ -127,14 +172,13 @@ function buildRmpOnlyResponse(
   const positiveComments = goodReviews.map((r) => r.comment as string).filter(Boolean);
   const negativeComments = badReviews.map((r) => r.comment as string).filter(Boolean);
 
-  const topQuotes = comments.slice(0, 3).map((c) => (c.length > 140 ? c.slice(0, 137) + "..." : c));
-  const pros = positiveComments.slice(0, 3).map((c) => (c.length > 100 ? c.slice(0, 97) + "..." : c));
-  const cons = negativeComments.slice(0, 3).map((c) => (c.length > 100 ? c.slice(0, 97) + "..." : c));
+  const topQuotes = allComments.slice(0, 3).map((c) => (c.length > 140 ? c.slice(0, 137) + "..." : c));
+  const pros = positiveComments.slice(0, 3).map((c) => (c.length > 120 ? c.slice(0, 117) + "..." : c));
+  const cons = negativeComments.slice(0, 3).map((c) => (c.length > 120 ? c.slice(0, 117) + "..." : c));
 
   while (pros.length < 3) pros.push("Limited feedback in this category");
   while (cons.length < 3) cons.push("Limited feedback in this category");
   while (topQuotes.length < 3) topQuotes.push("No additional quotes available");
-  while (tags.length < 5) tags.push("Reviewed");
 
   const positiveVoices = goodReviews.slice(0, 3).map((r) => ({
     quote: ((r.comment as string) || "").slice(0, 200),
@@ -149,7 +193,7 @@ function buildRmpOnlyResponse(
     grade: (r.grade as string | null) || null,
     courseCode: (r.class as string | null) || null,
     sentiment: "negative",
-    mainComplaint: "See review",
+    mainComplaint: extractMainComplaint((r.comment as string) || ""),
   }));
 
   return {

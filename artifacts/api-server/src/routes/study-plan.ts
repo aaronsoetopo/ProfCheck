@@ -90,6 +90,71 @@ Return ONLY a JSON object:
 ${adviceField}
 }`;
 
+  function buildFallbackPlan(): Record<string, unknown> {
+    const score = (professorSummary.overallScore as number | undefined) ?? 0;
+    const difficulty = (professorSummary.difficulty as number | undefined) ?? 3;
+    const wouldTakeAgain = (professorSummary.wouldTakeAgain as number | null | undefined);
+    const tags = (professorSummary.tags as string[] | undefined) ?? [];
+    const pros = (professorSummary.pros as string[] | undefined) ?? [];
+    const cons = (professorSummary.cons as string[] | undefined) ?? [];
+    const studyStrategy = (professorSummary.studyStrategy as string | undefined) ?? "";
+
+    const difficultyLabel = difficulty >= 4 ? "high" : difficulty >= 3 ? "moderate" : "manageable";
+    const ratingLabel = score >= 4 ? "well-rated" : score >= 3 ? "mixed reviews" : "challenging";
+
+    const doThis: string[] = [];
+    const avoidThis: string[] = [];
+
+    if (pros.length > 0) doThis.push(`Take advantage of what students praise: ${pros[0].replace(/\.\.\.$/, "")}`);
+    if (cons.length > 0) avoidThis.push(`Students warn: ${cons[0].replace(/\.\.\.$/, "")}`);
+
+    if (difficulty >= 4) {
+      doThis.push("Start assignments early — this professor has a high difficulty rating");
+      avoidThis.push("Don't fall behind — difficulty is rated high and catching up is hard");
+    } else {
+      doThis.push("Stay consistent with weekly review to keep up with the material");
+      avoidThis.push("Don't skip class — attendance often affects participation grades");
+    }
+
+    if (tags.some((t) => /group|project/i.test(t))) {
+      doThis.push("Engage actively in group work — it's a key part of this course");
+    } else {
+      doThis.push("Visit office hours — professors with high ratings are usually approachable");
+    }
+
+    if (tags.some((t) => /homework|assignment/i.test(t))) {
+      avoidThis.push("Don't leave homework to the last minute — workload is reported as heavy");
+    } else {
+      avoidThis.push("Don't rely on last-minute cramming — study consistently throughout the semester");
+    }
+
+    return {
+      weeklyPlan: studyStrategy || `${profName} is ${ratingLabel} with ${difficultyLabel} difficulty. Plan to review material weekly and keep up with assigned readings.`,
+      examStrategy: difficulty >= 4
+        ? "Start studying at least 2 weeks before exams. Use past assignments to identify key topics. Form a study group if possible."
+        : "Review your notes after each class. Revisit practice problems 1 week before exams and focus on any concepts that felt unclear.",
+      resourceTips: [
+        "Use the professor's office hours or email for clarification on tricky topics",
+        `Check Rate My Professors for course-specific tips (${profName} has ${(professorSummary.numRatings as number | undefined) ?? "multiple"} reviews)`,
+        courseLabel !== "their course"
+          ? `Search Reddit for "${profName} ${courseLabel}" for student strategies`
+          : `Search Reddit for "${profName}" at ${(professorSummary.university as string | undefined) ?? "their university"}`,
+      ],
+      doThis: doThis.slice(0, 3),
+      avoidThis: avoidThis.slice(0, 3),
+      timeCommitment: difficulty >= 4
+        ? "Expect 8–12 hours per week including class time — this is a demanding course"
+        : difficulty >= 3
+          ? "Plan for 5–8 hours per week including class time"
+          : "Typically 3–5 hours per week — manageable if you stay consistent",
+      redditInsights: [
+        `Students rate ${profName} ${score}/5.0 overall${wouldTakeAgain != null ? ` and ${Math.round(wouldTakeAgain)}% would take them again` : ""}`,
+        `AI-generated insights are temporarily unavailable — the above is based directly on Rate My Professors data`,
+      ],
+      personalizedAdvice: null,
+    };
+  }
+
   try {
     req.log.info({ profName, courseCode }, "Generating study plan");
 
@@ -117,7 +182,7 @@ ${adviceField}
     } catch {
       const match = raw.match(/\{[\s\S]*\}/);
       if (!match) {
-        res.status(500).json({ error: "No JSON found in Groq response" });
+        res.json(buildFallbackPlan());
         return;
       }
       data = JSON.parse(match[0]) as Record<string, unknown>;
@@ -127,9 +192,9 @@ ${adviceField}
     res.json(data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("Study plan Groq FAILED:", msg.slice(0, 300));
-    req.log.error({ err }, "Study plan Groq call failed");
-    res.status(500).json({ error: "Failed to generate study plan", detail: msg.slice(0, 200) });
+    req.log.warn({ err }, "Study plan Groq unavailable, returning data-driven fallback");
+    // Return a graceful fallback instead of a 500 error
+    res.json(buildFallbackPlan());
   }
 });
 
