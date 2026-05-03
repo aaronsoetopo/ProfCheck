@@ -26,6 +26,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /verdict:
+    post:
+      operationId: getVerdict
+      tags: [profcheck]
+      summary: AI verdict comparing two professors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerdictRequest"
+      responses:
+        "200":
+          description: Verdict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerdictResponse"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /summarize:
     post:
       operationId: summarizeProfessor
@@ -127,6 +151,23 @@ components:
         - cons
         - studyStrategy
         - topQuotes
+    VerdictRequest:
+      type: object
+      properties:
+        prof1:
+          $ref: "#/components/schemas/ProfessorSummary"
+        prof2:
+          $ref: "#/components/schemas/ProfessorSummary"
+      required:
+        - prof1
+        - prof2
+    VerdictResponse:
+      type: object
+      properties:
+        verdict:
+          type: string
+      required:
+        - verdict
     ErrorResponse:
       type: object
       properties:

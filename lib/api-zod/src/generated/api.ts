@@ -16,6 +16,70 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary AI verdict comparing two professors
+ */
+export const getVerdictBodyProf1OverallScoreMax = 5;
+
+export const getVerdictBodyProf1DifficultyMax = 5;
+
+export const getVerdictBodyProf1WouldTakeAgainMin = 0;
+export const getVerdictBodyProf1WouldTakeAgainMax = 100;
+
+export const getVerdictBodyProf1NumRatingsMin = 0;
+
+export const getVerdictBodyProf2OverallScoreMax = 5;
+
+export const getVerdictBodyProf2DifficultyMax = 5;
+
+export const getVerdictBodyProf2WouldTakeAgainMin = 0;
+export const getVerdictBodyProf2WouldTakeAgainMax = 100;
+
+export const getVerdictBodyProf2NumRatingsMin = 0;
+
+export const GetVerdictBody = zod.object({
+  prof1: zod.object({
+    professorName: zod.string().optional(),
+    university: zod.string().optional(),
+    overallScore: zod.number().min(1).max(getVerdictBodyProf1OverallScoreMax),
+    difficulty: zod.number().min(1).max(getVerdictBodyProf1DifficultyMax),
+    wouldTakeAgain: zod
+      .number()
+      .min(getVerdictBodyProf1WouldTakeAgainMin)
+      .max(getVerdictBodyProf1WouldTakeAgainMax)
+      .nullish(),
+    numRatings: zod.number().min(getVerdictBodyProf1NumRatingsMin).optional(),
+    tags: zod.array(zod.string()),
+    pros: zod.array(zod.string()),
+    cons: zod.array(zod.string()),
+    studyStrategy: zod.string(),
+    topQuotes: zod.array(zod.string()),
+    noDataFound: zod.boolean().optional(),
+  }),
+  prof2: zod.object({
+    professorName: zod.string().optional(),
+    university: zod.string().optional(),
+    overallScore: zod.number().min(1).max(getVerdictBodyProf2OverallScoreMax),
+    difficulty: zod.number().min(1).max(getVerdictBodyProf2DifficultyMax),
+    wouldTakeAgain: zod
+      .number()
+      .min(getVerdictBodyProf2WouldTakeAgainMin)
+      .max(getVerdictBodyProf2WouldTakeAgainMax)
+      .nullish(),
+    numRatings: zod.number().min(getVerdictBodyProf2NumRatingsMin).optional(),
+    tags: zod.array(zod.string()),
+    pros: zod.array(zod.string()),
+    cons: zod.array(zod.string()),
+    studyStrategy: zod.string(),
+    topQuotes: zod.array(zod.string()),
+    noDataFound: zod.boolean().optional(),
+  }),
+});
+
+export const GetVerdictResponse = zod.object({
+  verdict: zod.string(),
+});
+
+/**
  * Uses Gemini with Google Search grounding to summarize professor information
  * @summary Summarize professor reviews
  */

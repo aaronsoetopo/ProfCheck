@@ -42,6 +42,15 @@ export interface ProfessorSummary {
   noDataFound?: boolean;
 }
 
+export interface VerdictRequest {
+  prof1: ProfessorSummary;
+  prof2: ProfessorSummary;
+}
+
+export interface VerdictResponse {
+  verdict: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }

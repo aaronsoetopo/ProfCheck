@@ -10,3 +10,5 @@ export * from "./errorResponse";
 export * from "./healthStatus";
 export * from "./professorSummary";
 export * from "./summarizeRequest";
+export * from "./verdictRequest";
+export * from "./verdictResponse";

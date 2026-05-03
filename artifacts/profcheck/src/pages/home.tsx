@@ -3,9 +3,18 @@ import { useSummarizeProfessor } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { BookOpen, AlertCircle, User, School, ArrowRight } from "lucide-react";
+import {
+  BookOpen,
+  AlertCircle,
+  User,
+  School,
+  ArrowRight,
+  Scale,
+  X,
+} from "lucide-react";
 import ProfessorCard from "@/components/professor-card";
 import ProfessorCardSkeleton from "@/components/professor-card-skeleton";
+import CompareView from "@/components/compare-view";
 
 const STATUS_MESSAGES = [
   "Searching Rate My Professors…",
@@ -15,135 +24,355 @@ const STATUS_MESSAGES = [
   "Building your summary…",
 ];
 
-export default function Home() {
-  const [professorName, setProfessorName] = useState("");
-  const [university, setUniversity] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
-  const [statusIdx, setStatusIdx] = useState(0);
-
-  const summarize = useSummarizeProfessor();
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+function useCyclingStatus(active: boolean) {
+  const [idx, setIdx] = useState(0);
+  const ref = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    if (summarize.isPending) {
-      setStatusIdx(0);
-      intervalRef.current = setInterval(() => {
-        setStatusIdx((i) => (i + 1) % STATUS_MESSAGES.length);
+    if (active) {
+      setIdx(0);
+      ref.current = setInterval(() => {
+        setIdx((i) => (i + 1) % STATUS_MESSAGES.length);
       }, 2000);
     } else {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
+      if (ref.current) {
+        clearInterval(ref.current);
+        ref.current = null;
       }
     }
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      if (ref.current) clearInterval(ref.current);
     };
-  }, [summarize.isPending]);
+  }, [active]);
 
-  const handleSearch = (e: React.FormEvent) => {
+  return idx;
+}
+
+function SearchRow({
+  professorName,
+  university,
+  onProfessorChange,
+  onUniversityChange,
+  onSubmit,
+  isPending,
+  label,
+  accentClass,
+}: {
+  professorName: string;
+  university: string;
+  onProfessorChange: (v: string) => void;
+  onUniversityChange: (v: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  isPending: boolean;
+  label: string;
+  accentClass?: string;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col sm:flex-row gap-3">
+      <div className="shrink-0 hidden sm:flex items-center">
+        <span
+          className={`text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border ${accentClass ?? "bg-primary/10 text-primary border-primary/20"}`}
+        >
+          {label}
+        </span>
+      </div>
+      <div className="relative flex-1">
+        <User className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Professor Name"
+          className="pl-10 h-12 text-base"
+          value={professorName}
+          onChange={(e) => onProfessorChange(e.target.value)}
+          required
+        />
+      </div>
+      <div className="relative flex-1">
+        <School className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="University (e.g. MIT, Stanford)"
+          className="pl-10 h-12 text-base"
+          value={university}
+          onChange={(e) => onUniversityChange(e.target.value)}
+          required
+        />
+      </div>
+      <Button
+        type="submit"
+        className="h-12 px-6 text-base"
+        disabled={isPending}
+      >
+        {isPending ? (
+          <div className="w-5 h-5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <>
+            Search <ArrowRight className="ml-2 w-4 h-4" />
+          </>
+        )}
+      </Button>
+    </form>
+  );
+}
+
+export default function Home() {
+  const [compareMode, setCompareMode] = useState(false);
+
+  // Prof 1
+  const [name1, setName1] = useState("");
+  const [uni1, setUni1] = useState("");
+  const [searched1, setSearched1] = useState(false);
+
+  // Prof 2
+  const [name2, setName2] = useState("");
+  const [uni2, setUni2] = useState("");
+  const [searched2, setSearched2] = useState(false);
+
+  const summarize1 = useSummarizeProfessor();
+  const summarize2 = useSummarizeProfessor();
+
+  const statusIdx1 = useCyclingStatus(summarize1.isPending);
+  const statusIdx2 = useCyclingStatus(summarize2.isPending);
+
+  const handleSearch1 = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!professorName.trim() || !university.trim()) return;
-    setHasSearched(true);
-    summarize.mutate({ data: { professorName, university } });
+    if (!name1.trim() || !uni1.trim()) return;
+    setSearched1(true);
+    summarize1.mutate({ data: { professorName: name1, university: uni1 } });
   };
+
+  const handleSearch2 = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name2.trim() || !uni2.trim()) return;
+    setSearched2(true);
+    summarize2.mutate({ data: { professorName: name2, university: uni2 } });
+  };
+
+  const handleToggleCompare = () => {
+    setCompareMode((prev) => {
+      if (prev) {
+        // turning off — reset prof2
+        setName2("");
+        setUni2("");
+        setSearched2(false);
+        summarize2.reset();
+      }
+      return !prev;
+    });
+  };
+
+  const bothReady =
+    compareMode &&
+    summarize1.isSuccess &&
+    summarize1.data &&
+    summarize2.isSuccess &&
+    summarize2.data;
+
+  const eitherPending = summarize1.isPending || summarize2.isPending;
 
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto max-w-5xl px-4 h-16 flex items-center">
+        <div className="container mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-primary" />
             <span className="font-serif font-bold text-xl tracking-tight">ProfCheck</span>
           </div>
+
+          <Button
+            variant={compareMode ? "default" : "outline"}
+            size="sm"
+            className={`gap-2 transition-all ${compareMode ? "bg-primary text-primary-foreground" : ""}`}
+            onClick={handleToggleCompare}
+          >
+            <Scale className="w-4 h-4" />
+            {compareMode ? (
+              <>
+                Compare Mode <X className="w-3.5 h-3.5 ml-1 opacity-70" />
+              </>
+            ) : (
+              "Compare Profs"
+            )}
+          </Button>
         </div>
       </header>
 
-      <main className="container mx-auto max-w-5xl px-4 py-8 md:py-12">
-        {/* Search hero */}
-        <div className="max-w-2xl mx-auto mb-8">
-          <h1 className="font-serif text-4xl md:text-5xl font-bold text-center mb-4 text-foreground">
-            Honest intel. <br /> Better registration.
-          </h1>
-          <p className="text-muted-foreground text-center mb-8 text-lg">
-            Search for a professor to get an AI-powered summary of real student reviews. No fluff, just facts.
-          </p>
+      <main className={`container mx-auto px-4 py-8 md:py-12 ${compareMode ? "max-w-6xl" : "max-w-5xl"}`}>
+        {/* Search section */}
+        <div className={`mx-auto mb-8 ${compareMode ? "max-w-4xl" : "max-w-2xl"}`}>
+          {!compareMode && (
+            <>
+              <h1 className="font-serif text-4xl md:text-5xl font-bold text-center mb-4 text-foreground">
+                Honest intel. <br /> Better registration.
+              </h1>
+              <p className="text-muted-foreground text-center mb-8 text-lg">
+                Search for a professor to get an AI-powered summary of real student reviews. No fluff, just facts.
+              </p>
+            </>
+          )}
 
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <User className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Professor Name"
-                className="pl-10 h-12 text-base"
-                value={professorName}
-                onChange={(e) => setProfessorName(e.target.value)}
-                required
-              />
+          {compareMode && (
+            <div className="text-center mb-6">
+              <h1 className="font-serif text-3xl font-bold text-foreground mb-2">
+                Compare Professors
+              </h1>
+              <p className="text-muted-foreground">
+                Search two professors to get a side-by-side breakdown and AI verdict.
+              </p>
             </div>
-            <div className="relative flex-1">
-              <School className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="University (e.g. MIT, Stanford)"
-                className="pl-10 h-12 text-base"
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" className="h-12 px-8 text-base" disabled={summarize.isPending}>
-              {summarize.isPending ? (
-                <div className="w-5 h-5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  Search <ArrowRight className="ml-2 w-4 h-4" />
-                </>
-              )}
-            </Button>
-          </form>
+          )}
 
-          {/* Cycling status message */}
-          <div className="h-8 mt-4 flex items-center justify-center">
-            {summarize.isPending && (
+          <div className={`space-y-3 ${compareMode ? "divide-y divide-border pt-1" : ""}`}>
+            <SearchRow
+              professorName={name1}
+              university={uni1}
+              onProfessorChange={setName1}
+              onUniversityChange={setUni1}
+              onSubmit={handleSearch1}
+              isPending={summarize1.isPending}
+              label="Prof 1"
+              accentClass="bg-blue-50 text-blue-700 border-blue-200"
+            />
+            {compareMode && (
+              <div className="pt-3">
+                <SearchRow
+                  professorName={name2}
+                  university={uni2}
+                  onProfessorChange={setName2}
+                  onUniversityChange={setUni2}
+                  onSubmit={handleSearch2}
+                  isPending={summarize2.isPending}
+                  label="Prof 2"
+                  accentClass="bg-orange-50 text-orange-700 border-orange-200"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Cycling status messages */}
+          <div className="h-8 mt-4 flex flex-col items-center justify-center gap-1">
+            {summarize1.isPending && (
               <p
-                key={statusIdx}
+                key={`s1-${statusIdx1}`}
                 className="text-sm text-muted-foreground font-medium animate-in fade-in duration-500"
               >
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mr-2 animate-pulse" />
-                {STATUS_MESSAGES[statusIdx]}
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500 mr-2 animate-pulse" />
+                {compareMode ? `Prof 1: ` : ""}{STATUS_MESSAGES[statusIdx1]}
+              </p>
+            )}
+            {compareMode && summarize2.isPending && (
+              <p
+                key={`s2-${statusIdx2}`}
+                className="text-sm text-muted-foreground font-medium animate-in fade-in duration-500"
+              >
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-orange-500 mr-2 animate-pulse" />
+                Prof 2: {STATUS_MESSAGES[statusIdx2]}
               </p>
             )}
           </div>
         </div>
 
-        {/* Results area */}
-        {hasSearched && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Skeleton */}
-            {summarize.isPending && <ProfessorCardSkeleton />}
-
-            {/* Error */}
-            {summarize.isError && (
-              <Card className="border-destructive bg-destructive/5 max-w-2xl mx-auto">
-                <CardContent className="flex items-center gap-4 py-8">
-                  <AlertCircle className="w-8 h-8 text-destructive shrink-0" />
-                  <div>
-                    <h3 className="font-semibold text-destructive text-lg">Search failed</h3>
-                    <p className="text-destructive/80 mt-1">
-                      {summarize.error?.data?.error ||
-                        "We couldn't find enough data or there was an error. Please try another professor or check the name spelling."}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+        {/* Results */}
+        {compareMode ? (
+          /* ── Compare mode results ── */
+          <div className="space-y-6">
+            {/* Show skeletons while loading */}
+            {(summarize1.isPending || summarize2.isPending) && !bothReady && (
+              <div className="grid lg:grid-cols-2 gap-6 animate-in fade-in duration-500">
+                {(searched1 || searched2) && (
+                  <>
+                    <div>
+                      {summarize1.isPending || (searched1 && !summarize1.data) ? (
+                        <ProfessorCardSkeleton />
+                      ) : summarize1.isSuccess && summarize1.data ? (
+                        <ProfessorCard data={summarize1.data} />
+                      ) : null}
+                    </div>
+                    <div>
+                      {summarize2.isPending ? (
+                        <ProfessorCardSkeleton />
+                      ) : summarize2.isSuccess && summarize2.data ? (
+                        <ProfessorCard data={summarize2.data} />
+                      ) : searched2 ? null : (
+                        <div className="flex h-full min-h-64 items-center justify-center rounded-2xl border-2 border-dashed border-border text-muted-foreground text-sm">
+                          Search a second professor above
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             )}
 
-            {/* Result card */}
-            {summarize.isSuccess && summarize.data && (
-              <ProfessorCard data={summarize.data} />
+            {/* Individual errors */}
+            {[
+              { s: summarize1, label: "Professor 1" },
+              { s: summarize2, label: "Professor 2" },
+            ].map(({ s, label }) =>
+              s.isError ? (
+                <Card
+                  key={label}
+                  className="border-destructive bg-destructive/5 max-w-2xl mx-auto"
+                >
+                  <CardContent className="flex items-center gap-4 py-6">
+                    <AlertCircle className="w-7 h-7 text-destructive shrink-0" />
+                    <div>
+                      <h3 className="font-semibold text-destructive">
+                        {label} search failed
+                      </h3>
+                      <p className="text-destructive/80 text-sm mt-1">
+                        {s.error?.data?.error ??
+                          "Couldn't find data. Check the name and try again."}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null
             )}
+
+            {/* Full compare view when both ready */}
+            {bothReady && !eitherPending && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <CompareView prof1={summarize1.data!} prof2={summarize2.data!} />
+              </div>
+            )}
+
+            {/* Prompt for second search when only prof1 is done */}
+            {!summarize2.isPending &&
+              !searched2 &&
+              summarize1.isSuccess &&
+              !bothReady && (
+                <div className="flex items-center justify-center rounded-2xl border-2 border-dashed border-border py-12 text-muted-foreground text-sm">
+                  Search a second professor above to compare
+                </div>
+              )}
           </div>
+        ) : (
+          /* ── Single mode results ── */
+          searched1 && (
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {summarize1.isPending && <ProfessorCardSkeleton />}
+              {summarize1.isError && (
+                <Card className="border-destructive bg-destructive/5 max-w-2xl mx-auto">
+                  <CardContent className="flex items-center gap-4 py-8">
+                    <AlertCircle className="w-8 h-8 text-destructive shrink-0" />
+                    <div>
+                      <h3 className="font-semibold text-destructive text-lg">
+                        Search failed
+                      </h3>
+                      <p className="text-destructive/80 mt-1">
+                        {summarize1.error?.data?.error ??
+                          "We couldn't find enough data. Try another name or check spelling."}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              {summarize1.isSuccess && summarize1.data && (
+                <ProfessorCard data={summarize1.data} />
+              )}
+            </div>
+          )
         )}
       </main>
     </div>

@@ -21,6 +21,8 @@ import type {
   HealthStatus,
   ProfessorSummary,
   SummarizeRequest,
+  VerdictRequest,
+  VerdictResponse,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -107,6 +109,92 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary AI verdict comparing two professors
+ */
+export const getGetVerdictUrl = () => {
+  return `/api/verdict`;
+};
+
+export const getVerdict = async (
+  verdictRequest: VerdictRequest,
+  options?: RequestInit,
+): Promise<VerdictResponse> => {
+  return customFetch<VerdictResponse>(getGetVerdictUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(verdictRequest),
+  });
+};
+
+export const getGetVerdictMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getVerdict>>,
+    TError,
+    { data: BodyType<VerdictRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getVerdict>>,
+  TError,
+  { data: BodyType<VerdictRequest> },
+  TContext
+> => {
+  const mutationKey = ["getVerdict"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getVerdict>>,
+    { data: BodyType<VerdictRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getVerdict(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetVerdictMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getVerdict>>
+>;
+export type GetVerdictMutationBody = BodyType<VerdictRequest>;
+export type GetVerdictMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary AI verdict comparing two professors
+ */
+export const useGetVerdict = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getVerdict>>,
+    TError,
+    { data: BodyType<VerdictRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getVerdict>>,
+  TError,
+  { data: BodyType<VerdictRequest> },
+  TContext
+> => {
+  return useMutation(getGetVerdictMutationOptions(options));
+};
 
 /**
  * Uses Gemini with Google Search grounding to summarize professor information
