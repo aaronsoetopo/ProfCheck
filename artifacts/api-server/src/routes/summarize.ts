@@ -60,7 +60,9 @@ router.post("/summarize", async (req, res) => {
       .replace(/```/g, "")
       .trim();
 
-    const data = JSON.parse(clean) as unknown;
+    const jsonMatch = clean.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error("No JSON found in response");
+    const data = JSON.parse(jsonMatch[0]) as unknown;
     res.json(data);
   } catch (err) {
     req.log.error({ err }, "Gemini error");
