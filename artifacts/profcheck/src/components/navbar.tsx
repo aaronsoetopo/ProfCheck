@@ -1,13 +1,11 @@
 import { Link, useLocation } from "wouter";
 import { BookOpen, Scale, ArrowLeft } from "lucide-react";
-import { useTheme } from "@/lib/theme";
 
 interface NavbarProps {
   showBackButton?: boolean;
 }
 
 export default function Navbar({ showBackButton }: NavbarProps) {
-  const { theme, toggleTheme } = useTheme();
   const [location] = useLocation();
 
   const isProfessorPage = location.startsWith("/professor");
@@ -16,7 +14,7 @@ export default function Navbar({ showBackButton }: NavbarProps) {
   return (
     <header
       className="fixed top-0 left-0 right-0 z-50 border-b border-border"
-      style={{ height: 60, background: "var(--navbar-bg)", backdropFilter: "blur(12px)" }}
+      style={{ height: 60, background: "rgba(15,15,19,0.92)", backdropFilter: "blur(12px)" }}
     >
       <div className="container mx-auto max-w-6xl px-4 h-full flex items-center justify-between gap-4">
         {/* Left — Logo */}
@@ -54,7 +52,7 @@ export default function Navbar({ showBackButton }: NavbarProps) {
           </Link>
         </nav>
 
-        {/* Right — theme toggle + back button */}
+        {/* Right — back button */}
         <div className="flex items-center gap-2 shrink-0">
           {(isProfessorPage || isComparePage) && showBackButton && (
             <Link
@@ -65,15 +63,6 @@ export default function Navbar({ showBackButton }: NavbarProps) {
               New Search
             </Link>
           )}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl cursor-pointer border-0 transition-colors"
-            style={{ background: "var(--bg-elevated)", fontSize: 16 }}
-            aria-label="Toggle theme"
-          >
-            {theme === "dark" ? "🌙" : "☀️"}
-          </button>
         </div>
       </div>
     </header>

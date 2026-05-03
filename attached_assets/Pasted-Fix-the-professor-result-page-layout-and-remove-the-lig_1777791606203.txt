@@ -1,0 +1,226 @@
+Fix the professor result page layout and remove the 
+light/dark mode toggle entirely. Here are the exact changes:
+
+═══════════════════════════════════════
+1. REMOVE LIGHT/DARK MODE COMPLETELY
+═══════════════════════════════════════
+
+- Delete the theme toggle button from the navbar entirely
+- Remove all light theme CSS variables and the 
+  data-theme switching logic
+- Remove the localStorage theme save/read code
+- Keep ONLY the dark theme values hardcoded directly 
+  as CSS variables on :root — no toggling needed
+- Replace all var(--variable-name) with the dark 
+  theme values permanently:
+  --bg-primary: #0F0F13
+  --bg-card: #1A1A24
+  --bg-elevated: #252533
+  --text-primary: #FFFFFF
+  --text-secondary: #9B9BB4
+  --text-muted: #5A5A7A
+  --border: rgba(255,255,255,0.08)
+  --accent: #6C63FF
+  --success: #00D4AA
+  --warning: #F5A623
+  --danger: #FF6B6B
+
+═══════════════════════════════════════
+2. FIX THE PROFESSOR HEADER — NOT GETTING CUT OFF
+═══════════════════════════════════════
+
+The professor name, university, and score dial at the 
+top are being hidden behind the fixed navbar. Fix this:
+
+a) Add padding-top: 60px to the main page wrapper so 
+   content starts BELOW the fixed navbar, not under it:
+   
+   .page-wrapper {
+     padding-top: 60px;
+     min-height: 100vh;
+     background: #0F0F13;
+   }
+
+b) The professor header section should NOT be inside 
+   the sticky tab bar. Restructure the layout to:
+
+   [FIXED NAVBAR — 60px]
+   [PROFESSOR HEADER — full width, not fixed]
+   [STICKY TAB BAR — sticks below header when scrolling]
+   [TAB CONTENT — scrollable]
+
+   The professor header should have:
+   padding: 32px 40px 24px 40px
+   background: #1A1A24
+   border-bottom: 1px solid rgba(255,255,255,0.08)
+   
+   It should NEVER be position: fixed or position: sticky.
+   Only the TAB BAR (Overview / Reviews / Strategy) 
+   should be sticky, not the entire header.
+
+c) Make the sticky tab bar stick correctly:
+   .tab-bar {
+     position: sticky;
+     top: 60px; /* height of navbar */
+     z-index: 100;
+     background: #0F0F13;
+     border-bottom: 1px solid rgba(255,255,255,0.08);
+     padding: 0 40px;
+   }
+
+═══════════════════════════════════════
+3. FIX THE PROFESSOR HEADER LAYOUT
+═══════════════════════════════════════
+
+Redesign the professor header to display clearly:
+
+.professor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 40px 24px 40px;
+  background: #1A1A24;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+LEFT SIDE:
+  - Professor name: font-size 32px, font-weight 800, 
+    color #FFFFFF, margin-bottom 4px
+  - University: font-size 15px, color #9B9BB4, 
+    margin-bottom 8px
+  - Department chip (if available): 
+    background #252533, color #9B9BB4, 
+    border-radius 20px, padding 4px 12px, font-size 12px
+
+RIGHT SIDE (score dial area):
+  Keep the existing SVG score dial but ensure:
+  - Dial container: display flex, flex-direction column, 
+    align-items center, gap 8px
+  - Dial size: 110px width and height
+  - Score number inside: font-size 36px, font-weight 800
+  - "out of 5" label: font-size 11px, color #9B9BB4
+  - Rating label below dial (GOOD / MIXED / POOR):
+    font-size 12px, font-weight 700, letter-spacing 0.08em
+    Color: #00D4AA if >= 4, #F5A623 if 2.5-3.9, 
+           #FF6B6B if below 2.5
+  - Share icon (⟨ icon) to the right of the dial
+
+═══════════════════════════════════════
+4. FIX THE METRICS ROW — VALUES NOT SHOWING
+═══════════════════════════════════════
+
+The metric cards (out of 5, would retake, on RMP) are 
+showing empty. Fix the data binding:
+
+a) Check that the overview tab receives the full 
+   professor data object. Add a console.log at the 
+   top of the Overview component:
+   console.log("Overview prof data:", profData)
+   Confirm all fields are present before rendering.
+
+b) Redesign the metrics row to be explicit and clear:
+
+   Show exactly 3 metric cards in a row:
+
+   Card 1 — DIFFICULTY:
+   - Top label: "DIFFICULTY" (10px, muted, uppercase)
+   - Big value: profData.difficulty + "/5" (28px, bold)
+   - Color bar below: fill color based on value
+     (green if low difficulty, red if high)
+   - Background: #252533, border-radius: 14px, 
+     padding: 16px, text-align: center
+
+   Card 2 — WOULD TAKE AGAIN:
+   - Top label: "WOULD TAKE AGAIN" (10px, muted)
+   - Big value: profData.wouldTakeAgainPercent + "%" 
+     (28px, bold, color #00D4AA if >= 70, 
+      #F5A623 if 40-69, #FF6B6B if below 40)
+   - Background: #252533, same style as card 1
+
+   Card 3 — TOTAL REVIEWS:
+   - Top label: "TOTAL REVIEWS" (10px, muted)
+   - Big value: profData.numRatings (28px, bold, white)
+   - Subtitle: "on Rate My Professor" (11px, muted)
+   - Background: #252533, same style
+
+   Make sure the values are read from the correct 
+   field names. Log each one:
+   console.log("difficulty:", profData.difficulty)
+   console.log("wouldTakeAgain:", profData.wouldTakeAgainPercent)
+   console.log("numRatings:", profData.numRatings)
+   If any are undefined, check the API response shape 
+   and update the field name to match exactly.
+
+═══════════════════════════════════════
+5. FIX THE TAGS ROW
+═══════════════════════════════════════
+
+The tags are showing "Reviewed" placeholder text 
+instead of real tags. Fix this:
+
+a) Make sure profData.tags is an array of real strings 
+   from the Groq response. Log it:
+   console.log("tags:", profData.tags)
+
+b) Render tags like this:
+   {profData.tags && profData.tags.map((tag, i) => (
+     <span key={i} className="tag-chip">{tag}</span>
+   ))}
+
+   .tag-chip {
+     background: rgba(108,99,255,0.15);
+     color: #6C63FF;
+     border: 1px solid rgba(108,99,255,0.3);
+     border-radius: 20px;
+     padding: 6px 14px;
+     font-size: 12px;
+     font-weight: 500;
+     white-space: nowrap;
+   }
+
+c) Wrap all tags in a flex row with gap 8px and 
+   flex-wrap: wrap so they never overflow.
+
+═══════════════════════════════════════
+6. FIX THE GOOD / WATCH OUT FOR CARDS
+═══════════════════════════════════════
+
+The text in both columns is getting cut off with "...".
+Fix the truncation:
+
+a) Remove any text-overflow: ellipsis, overflow: hidden, 
+   or max-height restrictions on the bullet point text 
+   inside these cards. Let the text wrap naturally.
+
+b) Each bullet point should show the FULL text.
+   The cards should grow in height to fit the content — 
+   no fixed heights on the card containers.
+
+c) Ensure the two columns sit side by side on desktop 
+   with equal width (grid: 1fr 1fr, gap 16px) and 
+   stack vertically on mobile (< 640px).
+
+═══════════════════════════════════════
+7. OVERALL PAGE SPACING
+═══════════════════════════════════════
+
+Apply consistent spacing to the tab content area:
+
+.tab-content {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+This ensures all sections have breathing room and 
+nothing feels cramped or cut off.
+
+On mobile (< 640px):
+  .tab-content { padding: 20px 16px; }
+  .professor-header { padding: 20px 16px; }
+  .tab-bar { padding: 0 16px; }

@@ -16,14 +16,14 @@ import type { ProfData, StudentVoice, NegativeVoice, RatingBreakdown } from "@/l
 
 // ─── Score Dial (header) ─────────────────────────────────────────────────────
 
-const R2 = 38, CX2 = 50, CY2 = 50;
+const R2 = 44, CX2 = 55, CY2 = 55;
 const CIRC2 = 2 * Math.PI * R2;
 const TRACK2 = CIRC2 * 0.75;
 const GAP2 = CIRC2 - TRACK2;
 
 function scoreColor(s: number) {
   if (s >= 4) return "#00D4AA";
-  if (s >= 3) return "#F59E0B";
+  if (s >= 3) return "#F5A623";
   return "#FF6B6B";
 }
 
@@ -34,26 +34,26 @@ function scoreLabel(s: number): { text: string; color: string } {
   return { text: "Poor", color: "#FF6B6B" };
 }
 
-function CompactScoreDial({ score }: { score: number }) {
+function ScoreDial({ score }: { score: number }) {
   const [animated, setAnimated] = useState(false);
   const fillLen = (score / 5) * TRACK2;
   const targetOffset = TRACK2 - fillLen;
   useEffect(() => { const id = requestAnimationFrame(() => setAnimated(true)); return () => cancelAnimationFrame(id); }, [score]);
   const color = scoreColor(score);
   return (
-    <div className="relative flex items-center justify-center" style={{ width: 100, height: 100 }}>
-      <svg viewBox="0 0 100 100" width={100} height={100}>
-        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={7}
+    <div className="relative flex items-center justify-center" style={{ width: 110, height: 110 }}>
+      <svg viewBox="0 0 110 110" width={110} height={110}>
+        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={8}
           strokeDasharray={`${TRACK2} ${GAP2}`} strokeLinecap="round" transform={`rotate(-225,${CX2},${CY2})`} />
-        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke={color} strokeWidth={7}
+        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke={color} strokeWidth={8}
           strokeDasharray={`${TRACK2} ${GAP2}`}
           strokeDashoffset={animated ? targetOffset : TRACK2}
           strokeLinecap="round" transform={`rotate(-225,${CX2},${CY2})`}
-          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)", filter: `drop-shadow(0 0 6px ${color}99)` }} />
+          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)", filter: `drop-shadow(0 0 8px ${color}99)` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-bold leading-none" style={{ color, fontSize: 28 }}>{score.toFixed(1)}</span>
-        <span className="text-[9px] text-muted-foreground mt-0.5">/ 5</span>
+        <span className="font-extrabold leading-none" style={{ color, fontSize: 36 }}>{score.toFixed(1)}</span>
+        <span className="text-[10px] mt-0.5" style={{ color: "#9B9BB4" }}>out of 5</span>
       </div>
     </div>
   );
@@ -95,52 +95,75 @@ function OverviewTab({ data, courseCode, onGoReviews, onGoStrategy }: {
     ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
     : null;
 
+  const difficultyColor = data.difficulty <= 2.5 ? "#00D4AA" : data.difficulty <= 3.5 ? "#F5A623" : "#FF6B6B";
+  const wouldTakeColor = (data.wouldTakeAgain ?? 0) >= 70 ? "#00D4AA" : (data.wouldTakeAgain ?? 0) >= 40 ? "#F5A623" : "#FF6B6B";
+
   return (
-    <div className="space-y-5 page-enter">
+    <div className="flex flex-col gap-5 page-enter">
       {/* A — Metrics row */}
       <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: "Difficulty", value: `${data.difficulty.toFixed(1)}/5`, sub: "out of 5", color: "bg-amber-500/15 border-amber-500/30" },
-          { label: "Take Again", value: data.wouldTakeAgain != null ? `${Math.round(data.wouldTakeAgain)}%` : "N/A", sub: "would retake", color: "bg-blue-500/15 border-blue-500/30" },
-          { label: "Reviews", value: data.numRatings != null ? `${data.numRatings}` : "—", sub: "on RMP", color: "bg-white/8 border-white/15" },
-        ].map(({ label, value, sub, color }) => (
-          <div key={label} className={`rounded-2xl border p-4 text-center ${color}`} style={{ borderRadius: 14 }}>
-            <p className="font-bold text-xl sm:text-2xl text-foreground leading-none mb-1">{value}</p>
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
-            <p className="text-[10px] text-muted-foreground/60 mt-0.5">{sub}</p>
-          </div>
-        ))}
+        {/* Difficulty */}
+        <div className="rounded-2xl p-4 text-center" style={{ background: "#252533", borderRadius: 14 }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#9B9BB4" }}>Difficulty</p>
+          <p className="font-bold leading-none mb-1" style={{ fontSize: 28, color: difficultyColor }}>
+            {data.difficulty != null ? data.difficulty.toFixed(1) : "—"}<span className="text-base font-normal" style={{ color: "#9B9BB4" }}>/5</span>
+          </p>
+        </div>
+        {/* Would Take Again */}
+        <div className="rounded-2xl p-4 text-center" style={{ background: "#252533", borderRadius: 14 }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#9B9BB4" }}>Would Take Again</p>
+          <p className="font-bold leading-none mb-1" style={{ fontSize: 28, color: wouldTakeColor }}>
+            {data.wouldTakeAgain != null ? `${Math.round(data.wouldTakeAgain)}%` : "N/A"}
+          </p>
+        </div>
+        {/* Total Reviews */}
+        <div className="rounded-2xl p-4 text-center" style={{ background: "#252533", borderRadius: 14 }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#9B9BB4" }}>Total Reviews</p>
+          <p className="font-bold leading-none mb-1" style={{ fontSize: 28, color: "#FFFFFF" }}>
+            {data.numRatings != null ? data.numRatings : "—"}
+          </p>
+          <p className="text-[10px]" style={{ color: "#9B9BB4" }}>on Rate My Professor</p>
+        </div>
       </div>
 
       {/* B — Tags */}
-      <div className="flex flex-wrap gap-2">
-        {data.tags.map((tag: string, i: number) => (
-          <span key={i} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/25">
-            {tag}
-          </span>
-        ))}
-      </div>
+      {data.tags && data.tags.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {data.tags.map((tag: string, i: number) => (
+            <span key={i} style={{
+              background: "rgba(108,99,255,0.15)",
+              color: "#6C63FF",
+              border: "1px solid rgba(108,99,255,0.3)",
+              borderRadius: 20,
+              padding: "6px 14px",
+              fontSize: 12,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+            }}>{tag}</span>
+          ))}
+        </div>
+      )}
 
       {/* C — Pros / Cons */}
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-4 sm:p-5 border-l-4" style={{ borderLeftColor: "#00D4AA" }}>
-          <h3 className="font-semibold text-emerald-400 text-xs uppercase tracking-wider mb-3">The Good</h3>
-          <ul className="space-y-2">
-            {data.pros.slice(0, 3).map((pro, i) => (
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="rounded-2xl p-5" style={{ background: "rgba(0,212,170,0.08)", border: "1px solid rgba(0,212,170,0.25)", borderLeft: "4px solid #00D4AA" }}>
+          <h3 className="font-semibold text-xs uppercase tracking-wider mb-3" style={{ color: "#00D4AA" }}>The Good</h3>
+          <ul className="space-y-2.5">
+            {data.pros.map((pro, i) => (
               <li key={i} className="flex gap-2 items-start">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span className="text-emerald-200/85 text-sm leading-snug">{pro}</span>
+                <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "#00D4AA" }} />
+                <span className="text-sm leading-snug" style={{ color: "rgba(187,240,220,0.85)" }}>{pro}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="bg-red-500/10 border border-red-500/25 rounded-2xl p-4 sm:p-5 border-l-4" style={{ borderLeftColor: "#FF6B6B" }}>
-          <h3 className="font-semibold text-red-400 text-xs uppercase tracking-wider mb-3">Watch Out For</h3>
-          <ul className="space-y-2">
-            {data.cons.slice(0, 3).map((con, i) => (
+        <div className="rounded-2xl p-5" style={{ background: "rgba(255,107,107,0.08)", border: "1px solid rgba(255,107,107,0.25)", borderLeft: "4px solid #FF6B6B" }}>
+          <h3 className="font-semibold text-xs uppercase tracking-wider mb-3" style={{ color: "#FF6B6B" }}>Watch Out For</h3>
+          <ul className="space-y-2.5">
+            {data.cons.map((con, i) => (
               <li key={i} className="flex gap-2 items-start">
-                <XCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <span className="text-red-200/85 text-sm leading-snug">{con}</span>
+                <XCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "#FF6B6B" }} />
+                <span className="text-sm leading-snug" style={{ color: "rgba(255,200,200,0.85)" }}>{con}</span>
               </li>
             ))}
           </ul>
@@ -643,65 +666,74 @@ export default function ProfessorPage() {
       {/* Full professor layout */}
       {displayData && !isNoData(displayData) && (
         <>
-          {/* ─── Professor header (sticky) ─── */}
-          <div
-            className="fixed top-[60px] left-0 right-0 z-40 border-b border-border"
-            style={{ background: "hsl(var(--card))" }}
-          >
-            <div className="container mx-auto max-w-3xl px-4 py-3 flex items-center gap-4">
-              <div className="flex-1 min-w-0">
-                <h1 className="font-bold text-xl sm:text-2xl text-foreground leading-tight truncate">
-                  {displayData.professorName ?? urlName}
-                </h1>
-                <p className="text-sm text-muted-foreground truncate">{displayData.university ?? urlUni}</p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="flex flex-col items-end">
-                  <CompactScoreDial score={displayData.overallScore} />
-                  <span
-                    className="text-[10px] font-bold uppercase tracking-widest mt-0.5"
-                    style={{ color: scoreLabel(displayData.overallScore).color }}
-                  >
-                    {scoreLabel(displayData.overallScore).text}
-                  </span>
+          {/* ─── Professor header (static, below fixed navbar) ─── */}
+          <div style={{ paddingTop: 60 }}>
+            <div style={{
+              background: "#1A1A24",
+              borderBottom: "1px solid rgba(255,255,255,0.08)",
+              padding: "32px 40px 24px",
+            }}>
+              <div className="container mx-auto max-w-4xl flex items-center justify-between gap-6 flex-wrap">
+                {/* Left: name + university */}
+                <div className="flex-1 min-w-0">
+                  <h1 style={{ fontSize: 32, fontWeight: 800, color: "#FFFFFF", marginBottom: 6, lineHeight: 1.1 }}>
+                    {displayData.professorName ?? urlName}
+                  </h1>
+                  <p style={{ fontSize: 15, color: "#9B9BB4" }}>{displayData.university ?? urlUni}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  className="p-2 rounded-lg border border-border hover:bg-white/5 transition-colors"
-                  title="Share"
-                >
-                  {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-muted-foreground" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Sticky tab bar */}
-            <div className="border-t border-border" style={{ background: "#0F0F13" }}>
-              <div className="container mx-auto max-w-3xl px-4">
-                <div className="flex">
-                  {TABS.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setActiveTab(key)}
-                      className={`px-4 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2 ${
-                        activeTab === key
-                          ? "border-primary text-foreground font-semibold"
-                          : "border-transparent text-muted-foreground hover:text-foreground"
-                      }`}
-                      style={activeTab === key ? { borderBottomColor: "#6C63FF" } : { borderBottomColor: "transparent" }}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                {/* Right: dial + rating label + share */}
+                <div className="flex items-center gap-4 shrink-0">
+                  <div className="flex flex-col items-center gap-2">
+                    <ScoreDial score={displayData.overallScore} />
+                    <span style={{
+                      fontSize: 12, fontWeight: 700, letterSpacing: "0.08em",
+                      color: scoreLabel(displayData.overallScore).color,
+                      textTransform: "uppercase",
+                    }}>
+                      {scoreLabel(displayData.overallScore).text}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="p-2 rounded-lg border border-border hover:bg-white/5 transition-colors"
+                    title="Share"
+                  >
+                    {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-muted-foreground" />}
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* ─── Tab content (scroll area) ─── */}
-          <div className="container mx-auto max-w-3xl px-4 pb-16" style={{ paddingTop: 190 }}>
+          {/* ─── Sticky tab bar (sticks at top of viewport below navbar) ─── */}
+          <div
+            className="sticky z-40 border-b border-border"
+            style={{ top: 60, background: "#0F0F13" }}
+          >
+            <div className="container mx-auto max-w-4xl px-10">
+              <div className="flex">
+                {TABS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    className={`px-4 sm:px-6 py-3 text-sm font-medium transition-colors border-b-2 ${
+                      activeTab === key
+                        ? "text-foreground font-semibold"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                    style={activeTab === key ? { borderBottomColor: "#6C63FF" } : { borderBottomColor: "transparent" }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ─── Tab content ─── */}
+          <div className="mx-auto px-6 pb-16" style={{ maxWidth: 900, paddingTop: 32 }}>
             {activeTab === "overview" && (
               <OverviewTab
                 data={displayData}
