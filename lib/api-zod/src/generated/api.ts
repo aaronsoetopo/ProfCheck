@@ -16,6 +16,75 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary Generate a personalized study strategy for a professor
+ */
+export const getStudyPlanBodyProfessorSummaryOverallScoreMax = 5;
+
+export const getStudyPlanBodyProfessorSummaryDifficultyMax = 5;
+
+export const getStudyPlanBodyProfessorSummaryWouldTakeAgainMin = 0;
+export const getStudyPlanBodyProfessorSummaryWouldTakeAgainMax = 100;
+
+export const getStudyPlanBodyProfessorSummaryNumRatingsMin = 0;
+
+export const getStudyPlanBodyProfessorSummaryCourseSpecificRatingMax = 5;
+
+export const GetStudyPlanBody = zod.object({
+  professorSummary: zod.object({
+    professorName: zod.string().optional(),
+    university: zod.string().optional(),
+    overallScore: zod
+      .number()
+      .min(1)
+      .max(getStudyPlanBodyProfessorSummaryOverallScoreMax),
+    difficulty: zod
+      .number()
+      .min(1)
+      .max(getStudyPlanBodyProfessorSummaryDifficultyMax),
+    wouldTakeAgain: zod
+      .number()
+      .min(getStudyPlanBodyProfessorSummaryWouldTakeAgainMin)
+      .max(getStudyPlanBodyProfessorSummaryWouldTakeAgainMax)
+      .nullish(),
+    numRatings: zod
+      .number()
+      .min(getStudyPlanBodyProfessorSummaryNumRatingsMin)
+      .optional(),
+    tags: zod.array(zod.string()),
+    pros: zod.array(zod.string()),
+    cons: zod.array(zod.string()),
+    studyStrategy: zod.string(),
+    topQuotes: zod.array(zod.string()),
+    noDataFound: zod.boolean().optional(),
+    courseSpecificRating: zod
+      .number()
+      .min(1)
+      .max(getStudyPlanBodyProfessorSummaryCourseSpecificRatingMax)
+      .nullish(),
+    courseSpecificTips: zod.array(zod.string()).nullish(),
+    shouldTakeCourse: zod
+      .object({
+        verdict: zod.string(),
+        reason: zod.string(),
+        bestFor: zod.string(),
+        watchOut: zod.string(),
+      })
+      .nullish(),
+  }),
+  courseCode: zod.string().optional(),
+});
+
+export const GetStudyPlanResponse = zod.object({
+  weeklyPlan: zod.string(),
+  examStrategy: zod.string(),
+  resourceTips: zod.array(zod.string()),
+  doThis: zod.array(zod.string()),
+  avoidThis: zod.array(zod.string()),
+  timeCommitment: zod.string(),
+  redditInsights: zod.array(zod.string()),
+});
+
+/**
  * @summary Rich AI verdict comparing two professors
  */
 export const getCompareVerdictBodyProf1OverallScoreMax = 5;

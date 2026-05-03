@@ -26,6 +26,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /study-plan:
+    post:
+      operationId: getStudyPlan
+      tags: [profcheck]
+      summary: Generate a personalized study strategy for a professor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudyPlanRequest"
+      responses:
+        "200":
+          description: Study plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyPlanResponse"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /compare-verdict:
     post:
       operationId: getCompareVerdict
@@ -204,6 +228,48 @@ components:
         - cons
         - studyStrategy
         - topQuotes
+    StudyPlanRequest:
+      type: object
+      properties:
+        professorSummary:
+          $ref: "#/components/schemas/ProfessorSummary"
+        courseCode:
+          type: string
+      required:
+        - professorSummary
+    StudyPlanResponse:
+      type: object
+      properties:
+        weeklyPlan:
+          type: string
+        examStrategy:
+          type: string
+        resourceTips:
+          type: array
+          items:
+            type: string
+        doThis:
+          type: array
+          items:
+            type: string
+        avoidThis:
+          type: array
+          items:
+            type: string
+        timeCommitment:
+          type: string
+        redditInsights:
+          type: array
+          items:
+            type: string
+      required:
+        - weeklyPlan
+        - examStrategy
+        - resourceTips
+        - doThis
+        - avoidThis
+        - timeCommitment
+        - redditInsights
     CompareVerdictRequest:
       type: object
       properties:

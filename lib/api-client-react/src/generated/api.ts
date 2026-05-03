@@ -22,6 +22,8 @@ import type {
   ErrorResponse,
   HealthStatus,
   ProfessorSummary,
+  StudyPlanRequest,
+  StudyPlanResponse,
   SummarizeRequest,
   VerdictRequest,
   VerdictResponse,
@@ -111,6 +113,92 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Generate a personalized study strategy for a professor
+ */
+export const getGetStudyPlanUrl = () => {
+  return `/api/study-plan`;
+};
+
+export const getStudyPlan = async (
+  studyPlanRequest: StudyPlanRequest,
+  options?: RequestInit,
+): Promise<StudyPlanResponse> => {
+  return customFetch<StudyPlanResponse>(getGetStudyPlanUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(studyPlanRequest),
+  });
+};
+
+export const getGetStudyPlanMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getStudyPlan>>,
+    TError,
+    { data: BodyType<StudyPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getStudyPlan>>,
+  TError,
+  { data: BodyType<StudyPlanRequest> },
+  TContext
+> => {
+  const mutationKey = ["getStudyPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getStudyPlan>>,
+    { data: BodyType<StudyPlanRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getStudyPlan(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetStudyPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getStudyPlan>>
+>;
+export type GetStudyPlanMutationBody = BodyType<StudyPlanRequest>;
+export type GetStudyPlanMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate a personalized study strategy for a professor
+ */
+export const useGetStudyPlan = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getStudyPlan>>,
+    TError,
+    { data: BodyType<StudyPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getStudyPlan>>,
+  TError,
+  { data: BodyType<StudyPlanRequest> },
+  TContext
+> => {
+  return useMutation(getGetStudyPlanMutationOptions(options));
+};
 
 /**
  * @summary Rich AI verdict comparing two professors

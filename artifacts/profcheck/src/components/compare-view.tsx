@@ -6,6 +6,7 @@ import {
 import { useGetCompareVerdict } from "@workspace/api-client-react";
 import type { ProfessorSummary, CompareVerdictResponse } from "@workspace/api-client-react";
 import ProfessorCard from "./professor-card";
+import StudyPlanSection from "./study-plan-section";
 
 type Prof = ProfessorSummary & {
   professorName?: string;
@@ -204,8 +205,14 @@ export default function CompareView({ prof1, prof2, courseCode }: CompareViewPro
 
       {/* Stacked cards — side-by-side on lg+ */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="min-w-0"><ProfessorCard data={prof1} /></div>
-        <div className="min-w-0"><ProfessorCard data={prof2} /></div>
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+          <ProfessorCard data={prof1} />
+          <StudyPlanSection summary={prof1} courseCode={courseCode} />
+        </div>
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+          <ProfessorCard data={prof2} />
+          <StudyPlanSection summary={prof2} courseCode={courseCode} />
+        </div>
       </div>
 
       {/* Rich AI verdict */}

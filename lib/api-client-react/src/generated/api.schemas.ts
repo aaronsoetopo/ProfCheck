@@ -57,6 +57,21 @@ export interface ProfessorSummary {
   shouldTakeCourse?: ProfessorSummaryShouldTakeCourse;
 }
 
+export interface StudyPlanRequest {
+  professorSummary: ProfessorSummary;
+  courseCode?: string;
+}
+
+export interface StudyPlanResponse {
+  weeklyPlan: string;
+  examStrategy: string;
+  resourceTips: string[];
+  doThis: string[];
+  avoidThis: string[];
+  timeCommitment: string;
+  redditInsights: string[];
+}
+
 export interface CompareVerdictRequest {
   prof1: ProfessorSummary;
   prof2: ProfessorSummary;

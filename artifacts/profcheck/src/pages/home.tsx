@@ -21,6 +21,7 @@ import ProfessorCard from "@/components/professor-card";
 import ProfessorCardSkeleton from "@/components/professor-card-skeleton";
 import CompareView from "@/components/compare-view";
 import NoDataState from "@/components/no-data-state";
+import StudyPlanSection from "@/components/study-plan-section";
 
 function isNoData(data: { noDataFound?: boolean; overallScore?: number | null } | undefined) {
   if (!data) return false;
@@ -400,7 +401,12 @@ export default function Home() {
               {summarize1.isSuccess && summarize1.data && (
                 isNoData(summarize1.data)
                   ? <NoDataState onSearch={triggerSearch1} />
-                  : <ProfessorCard data={summarize1.data} />
+                  : (
+                    <div className="space-y-4 sm:space-y-6">
+                      <ProfessorCard data={summarize1.data} />
+                      <StudyPlanSection summary={summarize1.data} courseCode={course1 || undefined} />
+                    </div>
+                  )
               )}
             </div>
           )
