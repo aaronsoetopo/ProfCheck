@@ -14,4 +14,5 @@ export interface StudyPlanResponse {
   avoidThis: string[];
   timeCommitment: string;
   redditInsights: string[];
+  personalizedAdvice?: string | null;
 }

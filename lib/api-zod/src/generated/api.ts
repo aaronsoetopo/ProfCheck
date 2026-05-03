@@ -56,6 +56,7 @@ export const GetStudyPlanBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    personalizedAdvice: zod.string().nullish(),
     courseSpecificRating: zod
       .number()
       .min(1)
@@ -72,6 +73,14 @@ export const GetStudyPlanBody = zod.object({
       .nullish(),
   }),
   courseCode: zod.string().optional(),
+  studentProfile: zod
+    .object({
+      goal: zod.string().optional(),
+      learningStyle: zod.array(zod.string()).optional(),
+      concern: zod.string().optional(),
+      major: zod.string().optional(),
+    })
+    .nullish(),
 });
 
 export const GetStudyPlanResponse = zod.object({
@@ -82,6 +91,7 @@ export const GetStudyPlanResponse = zod.object({
   avoidThis: zod.array(zod.string()),
   timeCommitment: zod.string(),
   redditInsights: zod.array(zod.string()),
+  personalizedAdvice: zod.string().nullish(),
 });
 
 /**
@@ -136,6 +146,7 @@ export const GetCompareVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    personalizedAdvice: zod.string().nullish(),
     courseSpecificRating: zod
       .number()
       .min(1)
@@ -177,6 +188,7 @@ export const GetCompareVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    personalizedAdvice: zod.string().nullish(),
     courseSpecificRating: zod
       .number()
       .min(1)
@@ -193,6 +205,14 @@ export const GetCompareVerdictBody = zod.object({
       .nullish(),
   }),
   courseCode: zod.string().optional(),
+  studentProfile: zod
+    .object({
+      goal: zod.string().optional(),
+      learningStyle: zod.array(zod.string()).optional(),
+      concern: zod.string().optional(),
+      major: zod.string().optional(),
+    })
+    .nullish(),
 });
 
 export const GetCompareVerdictResponse = zod.object({
@@ -203,6 +223,7 @@ export const GetCompareVerdictResponse = zod.object({
   whenToPickLoser: zod.string(),
   forEngineers: zod.string(),
   finalVerdict: zod.string(),
+  personalizedAdvice: zod.string().nullish(),
 });
 
 /**
@@ -248,6 +269,7 @@ export const GetVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    personalizedAdvice: zod.string().nullish(),
     courseSpecificRating: zod
       .number()
       .min(1)
@@ -280,6 +302,7 @@ export const GetVerdictBody = zod.object({
     studyStrategy: zod.string(),
     topQuotes: zod.array(zod.string()),
     noDataFound: zod.boolean().optional(),
+    personalizedAdvice: zod.string().nullish(),
     courseSpecificRating: zod
       .number()
       .min(1)
@@ -309,6 +332,14 @@ export const SummarizeProfessorBody = zod.object({
   professorName: zod.string(),
   university: zod.string(),
   courseCode: zod.string().optional(),
+  studentProfile: zod
+    .object({
+      goal: zod.string().optional(),
+      learningStyle: zod.array(zod.string()).optional(),
+      concern: zod.string().optional(),
+      major: zod.string().optional(),
+    })
+    .nullish(),
 });
 
 export const summarizeProfessorResponseOverallScoreMax = 5;
@@ -345,6 +376,7 @@ export const SummarizeProfessorResponse = zod.object({
   studyStrategy: zod.string(),
   topQuotes: zod.array(zod.string()),
   noDataFound: zod.boolean().optional(),
+  personalizedAdvice: zod.string().nullish(),
   courseSpecificRating: zod
     .number()
     .min(1)

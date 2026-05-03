@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Lightbulb, Quote, Hash, ThumbsUp, ThumbsDown, Minus, AlertTriangle, Target } from "lucide-react";
+import { CheckCircle, XCircle, Lightbulb, Quote, Hash, ThumbsUp, ThumbsDown, Minus, AlertTriangle, Target, Sparkles } from "lucide-react";
 import type { ProfessorSummary } from "@workspace/api-client-react";
 
 const R = 72;
@@ -84,6 +84,7 @@ interface ProfessorCardProps {
     university?: string;
     numRatings?: number;
     noDataFound?: boolean;
+    personalizedAdvice?: string | null;
     courseSpecificRating?: number | null;
     courseSpecificTips?: string[] | null;
     shouldTakeCourse?: {
@@ -107,6 +108,17 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto">
+      {/* Personalized advice */}
+      {data.personalizedAdvice && (
+        <div className="rounded-2xl border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-purple-50 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-widest text-violet-700">✦ Personalized for you</span>
+          </div>
+          <p className="text-sm text-violet-900/85 leading-relaxed">{data.personalizedAdvice}</p>
+        </div>
+      )}
+
       {/* Header */}
       {(data.professorName || data.university) && (
         <div className="text-center pb-1 sm:pb-2">

@@ -23,10 +23,18 @@ type Prof = ProfessorSummary & {
   } | null;
 };
 
+interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
 interface CompareViewProps {
   prof1: Prof;
   prof2: Prof;
   courseCode?: string;
+  studentProfile?: StudentProfile;
 }
 
 interface MetricRowProps {
@@ -163,13 +171,13 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
   );
 }
 
-export default function CompareView({ prof1, prof2, courseCode }: CompareViewProps) {
+export default function CompareView({ prof1, prof2, courseCode, studentProfile }: CompareViewProps) {
   const verdict = useGetCompareVerdict();
 
   useEffect(() => {
     // 2s delay to let the summarize calls clear the rate-limit window first
     const timer = setTimeout(() => {
-      verdict.mutate({ data: { prof1, prof2, courseCode } });
+      verdict.mutate({ data: { prof1, prof2, courseCode, studentProfile: studentProfile ?? undefined } });
     }, 2000);
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,11 +226,11 @@ export default function CompareView({ prof1, prof2, courseCode }: CompareViewPro
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-6">
           <ProfessorCard data={prof1} />
-          <StudyPlanSection summary={prof1} courseCode={courseCode} />
+          <StudyPlanSection summary={prof1} courseCode={courseCode} studentProfile={studentProfile} />
         </div>
         <div className="min-w-0 space-y-4 sm:space-y-6">
           <ProfessorCard data={prof2} />
-          <StudyPlanSection summary={prof2} courseCode={courseCode} />
+          <StudyPlanSection summary={prof2} courseCode={courseCode} studentProfile={studentProfile} />
         </div>
       </div>
 

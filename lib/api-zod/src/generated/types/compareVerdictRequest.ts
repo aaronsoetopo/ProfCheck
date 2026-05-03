@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProfessorSummary } from "./professorSummary";
+import type { StudentProfile } from "./studentProfile";
 
 export interface CompareVerdictRequest {
   prof1: ProfessorSummary;
   prof2: ProfessorSummary;
   courseCode?: string;
+  studentProfile?: StudentProfile | null;
 }

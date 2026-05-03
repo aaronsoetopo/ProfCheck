@@ -9,10 +9,18 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
 export interface SummarizeRequest {
   professorName: string;
   university: string;
   courseCode?: string;
+  studentProfile?: StudentProfile | null;
 }
 
 export type ProfessorSummaryShouldTakeCourse = {
@@ -48,6 +56,7 @@ export interface ProfessorSummary {
   studyStrategy: string;
   topQuotes: string[];
   noDataFound?: boolean;
+  personalizedAdvice?: string | null;
   /**
    * @minimum 1
    * @maximum 5
@@ -60,6 +69,7 @@ export interface ProfessorSummary {
 export interface StudyPlanRequest {
   professorSummary: ProfessorSummary;
   courseCode?: string;
+  studentProfile?: StudentProfile | null;
 }
 
 export interface StudyPlanResponse {
@@ -70,12 +80,14 @@ export interface StudyPlanResponse {
   avoidThis: string[];
   timeCommitment: string;
   redditInsights: string[];
+  personalizedAdvice?: string | null;
 }
 
 export interface CompareVerdictRequest {
   prof1: ProfessorSummary;
   prof2: ProfessorSummary;
   courseCode?: string;
+  studentProfile?: StudentProfile | null;
 }
 
 export interface CompareVerdictResponse {
@@ -86,6 +98,7 @@ export interface CompareVerdictResponse {
   whenToPickLoser: string;
   forEngineers: string;
   finalVerdict: string;
+  personalizedAdvice?: string | null;
 }
 
 export interface VerdictRequest {

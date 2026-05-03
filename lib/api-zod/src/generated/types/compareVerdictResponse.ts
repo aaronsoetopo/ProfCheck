@@ -14,4 +14,5 @@ export interface CompareVerdictResponse {
   whenToPickLoser: string;
   forEngineers: string;
   finalVerdict: string;
+  personalizedAdvice?: string | null;
 }

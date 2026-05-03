@@ -17,6 +17,9 @@ import {
   Hash,
   ArrowLeftRight,
   Loader2,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ProfessorCard from "@/components/professor-card";
@@ -25,9 +28,174 @@ import CompareView from "@/components/compare-view";
 import NoDataState from "@/components/no-data-state";
 import StudyPlanSection from "@/components/study-plan-section";
 
+// ─── Student Profile ──────────────────────────────────────────────────────────
+
+interface StudentProfile {
+  goal: string;
+  learningStyle: string[];
+  concern: string;
+  major: string;
+}
+
+const EMPTY_PROFILE: StudentProfile = { goal: "", learningStyle: [], concern: "", major: "" };
+
+const GOALS = [
+  "I want an easy A / high GPA",
+  "I want to actually learn the material deeply",
+  "I'm a first-time student in this subject",
+  "I'm an advanced student / taken similar courses",
+  "I'm balancing heavy workload (job, other hard classes)",
+];
+
+const LEARNING_STYLES = [
+  "I learn best from lectures",
+  "I prefer hands-on projects and labs",
+  "I need lots of feedback on my work",
+  "I study better solo",
+  "I prefer group work and discussion",
+];
+
+const CONCERNS = [
+  "Just exploring options",
+  "Somewhat concerned about passing",
+  "Very worried — this is a required course I must pass",
+  "This course affects my GPA significantly",
+];
+
+function StudentProfilePanel({
+  profile,
+  onChange,
+}: {
+  profile: StudentProfile;
+  onChange: (p: StudentProfile) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const hasAnyValue =
+    profile.goal || profile.learningStyle.length > 0 || profile.concern || profile.major;
+
+  return (
+    <div className="rounded-xl border border-border bg-card/50 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-violet-600 shrink-0" />
+          <span className="text-sm font-medium text-foreground">Personalize my results</span>
+          {hasAnyValue && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold uppercase tracking-wide">
+              ✦ Active
+            </span>
+          )}
+        </div>
+        {open
+          ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" />
+          : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />}
+      </button>
+
+      {open && (
+        <div className="border-t border-border/60 px-4 pb-5 pt-4 space-y-5">
+          {/* 1 · Student Type */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2.5">
+              1 · Student Type
+            </p>
+            <div className="space-y-2">
+              {GOALS.map((goal) => (
+                <label key={goal} className="flex items-center gap-2.5 cursor-pointer group">
+                  <input
+                    type="radio"
+                    name="studentGoal"
+                    value={goal}
+                    checked={profile.goal === goal}
+                    onChange={() => onChange({ ...profile, goal })}
+                    className="accent-violet-600 w-4 h-4 shrink-0"
+                  />
+                  <span className="text-sm text-foreground/75 group-hover:text-foreground transition-colors leading-snug">
+                    {goal}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* 2 · Learning Style */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2.5">
+              2 · Learning Style — pick all that apply
+            </p>
+            <div className="space-y-2">
+              {LEARNING_STYLES.map((style) => (
+                <label key={style} className="flex items-center gap-2.5 cursor-pointer group">
+                  <input
+                    type="checkbox"
+                    value={style}
+                    checked={profile.learningStyle.includes(style)}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...profile.learningStyle, style]
+                        : profile.learningStyle.filter((s) => s !== style);
+                      onChange({ ...profile, learningStyle: next });
+                    }}
+                    className="accent-violet-600 w-4 h-4 shrink-0"
+                  />
+                  <span className="text-sm text-foreground/75 group-hover:text-foreground transition-colors leading-snug">
+                    {style}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* 3 · Concern Level */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+              3 · Concern Level
+            </p>
+            <select
+              value={profile.concern}
+              onChange={(e) => onChange({ ...profile, concern: e.target.value })}
+              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
+            >
+              <option value="">Select your concern level…</option>
+              {CONCERNS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 4 · Major */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+              4 · Major / Field — optional
+            </p>
+            <Input
+              type="text"
+              placeholder="e.g. Electrical Engineering, Pre-med, Business"
+              value={profile.major}
+              onChange={(e) => onChange({ ...profile, major: e.target.value })}
+              className="h-9 text-sm"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
 function isNoData(data: { noDataFound?: boolean; overallScore?: number | null } | undefined) {
   if (!data) return false;
   return data.noDataFound === true || data.overallScore == null || data.overallScore === 0;
+}
+
+function profilePayload(p: StudentProfile): StudentProfile | undefined {
+  if (!p.goal && !p.concern && !p.major && !p.learningStyle.length) return undefined;
+  return p;
 }
 
 const STATUS_MESSAGES = [
@@ -62,7 +230,7 @@ function updateUrl(params: Record<string, string | undefined>) {
   window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
 }
 
-// ─── Single-mode search row ─────────────────────────────────────────────────
+// ─── Single-mode search row ───────────────────────────────────────────────────
 
 interface SingleSearchRowProps {
   professorName: string;
@@ -113,7 +281,7 @@ function SingleSearchRow({
   );
 }
 
-// ─── Compare-mode form ───────────────────────────────────────────────────────
+// ─── Compare-mode form ────────────────────────────────────────────────────────
 
 interface CompareFormProps {
   name1: string; uni1: string;
@@ -159,29 +327,17 @@ function CompareForm({
           </div>
           <div className="relative">
             <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Professor name"
-              className="pl-9 h-11"
-              value={name1}
-              onChange={(e) => onName1Change(e.target.value)}
-              required
-            />
+            <Input type="text" placeholder="Professor name" className="pl-9 h-11"
+              value={name1} onChange={(e) => onName1Change(e.target.value)} required />
           </div>
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="University"
-              className="pl-9 h-11"
-              value={uni1}
-              onChange={(e) => onUni1Change(e.target.value)}
-              required
-            />
+            <Input type="text" placeholder="University" className="pl-9 h-11"
+              value={uni1} onChange={(e) => onUni1Change(e.target.value)} required />
           </div>
         </div>
 
-        {/* Swap button — centred vertically */}
+        {/* Swap */}
         <div className="flex sm:flex-col items-center justify-center sm:pt-8 gap-2">
           <button
             type="button"
@@ -191,12 +347,8 @@ function CompareForm({
           >
             <ArrowLeftRight className="w-4 h-4 text-muted-foreground" />
           </button>
-          <span className="text-xs text-muted-foreground font-semibold uppercase tracking-widest sm:hidden">
-            vs
-          </span>
-          <div className="hidden sm:block text-xs text-muted-foreground font-semibold uppercase tracking-widest">
-            vs
-          </div>
+          <span className="text-xs text-muted-foreground font-semibold uppercase tracking-widest sm:hidden">vs</span>
+          <div className="hidden sm:block text-xs text-muted-foreground font-semibold uppercase tracking-widest">vs</div>
         </div>
 
         {/* Prof B */}
@@ -208,36 +360,20 @@ function CompareForm({
           </div>
           <div className="relative">
             <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Professor name"
-              className="pl-9 h-11"
-              value={name2}
-              onChange={(e) => onName2Change(e.target.value)}
-              required
-            />
+            <Input type="text" placeholder="Professor name" className="pl-9 h-11"
+              value={name2} onChange={(e) => onName2Change(e.target.value)} required />
           </div>
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="University"
-              className="pl-9 h-11"
-              value={uni2}
-              onChange={(e) => onUni2Change(e.target.value)}
-              required
-            />
+            <Input type="text" placeholder="University" className="pl-9 h-11"
+              value={uni2} onChange={(e) => onUni2Change(e.target.value)} required />
           </div>
         </div>
       </div>
 
       {/* Single Compare Both button */}
       <div className="pt-1">
-        <Button
-          type="submit"
-          className="w-full sm:w-auto h-12 px-8 text-base font-semibold"
-          disabled={isPending}
-        >
+        <Button type="submit" className="w-full sm:w-auto h-12 px-8 text-base font-semibold" disabled={isPending}>
           {isPending ? (
             <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Comparing both professors…</>
           ) : (
@@ -249,13 +385,16 @@ function CompareForm({
   );
 }
 
-// ─── Home ────────────────────────────────────────────────────────────────────
+// ─── Home ─────────────────────────────────────────────────────────────────────
 
 export default function Home() {
   const searchString = useSearch();
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
+
+  // Student profile — shared between single & compare mode
+  const [studentProfile, setStudentProfile] = useState<StudentProfile>(EMPTY_PROFILE);
 
   // Single-mode state
   const [name1, setName1] = useState("");
@@ -310,16 +449,23 @@ export default function Home() {
     e.preventDefault();
     if (!name1.trim() || !uni1.trim()) return;
     setSearched1(true);
-    summarize1.mutate({ data: { professorName: name1, university: uni1, courseCode: course1 || undefined } });
+    summarize1.mutate({
+      data: {
+        professorName: name1,
+        university: uni1,
+        courseCode: course1 || undefined,
+        studentProfile: profilePayload(studentProfile),
+      },
+    });
     updateUrl({ name: name1, uni: uni1, course: course1 || undefined });
   };
 
   const handleCompareBoth = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cmpName1.trim() || !cmpUni1.trim() || !cmpName2.trim() || !cmpUni2.trim()) return;
-    // Fire both summarize calls simultaneously — no await between them
-    summarize1.mutate({ data: { professorName: cmpName1, university: cmpUni1, courseCode: sharedCourse || undefined } });
-    summarize2.mutate({ data: { professorName: cmpName2, university: cmpUni2, courseCode: sharedCourse || undefined } });
+    const profile = profilePayload(studentProfile);
+    summarize1.mutate({ data: { professorName: cmpName1, university: cmpUni1, courseCode: sharedCourse || undefined, studentProfile: profile } });
+    summarize2.mutate({ data: { professorName: cmpName2, university: cmpUni2, courseCode: sharedCourse || undefined, studentProfile: profile } });
     setComparedBoth(true);
     updateUrl({ compare: "1", name: cmpName1, uni: cmpUni1, name2: cmpName2, uni2: cmpUni2, course: sharedCourse || undefined });
   };
@@ -344,11 +490,10 @@ export default function Home() {
     });
   };
 
-  // Helpers for NoDataState re-search
   const triggerSingleSearch = (name: string, uni: string) => {
     setName1(name); setUni1(uni); setCourse1("");
     setSearched1(true);
-    summarize1.mutate({ data: { professorName: name, university: uni } });
+    summarize1.mutate({ data: { professorName: name, university: uni, studentProfile: profilePayload(studentProfile) } });
     updateUrl({ name, uni });
   };
 
@@ -408,7 +553,6 @@ export default function Home() {
         {/* ── Compare mode ── */}
         {compareMode ? (
           <div className="space-y-8">
-            {/* Header */}
             <div className="text-center">
               <h1 className="font-serif text-3xl sm:text-4xl font-bold text-foreground mb-2">
                 Compare Professors
@@ -418,8 +562,7 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Compare form */}
-            <div className="mx-auto max-w-3xl">
+            <div className="mx-auto max-w-3xl space-y-3">
               <CompareForm
                 name1={cmpName1} uni1={cmpUni1}
                 name2={cmpName2} uni2={cmpUni2}
@@ -431,6 +574,7 @@ export default function Home() {
                 onSubmit={handleCompareBoth}
                 isPending={eitherPending}
               />
+              <StudentProfilePanel profile={studentProfile} onChange={setStudentProfile} />
             </div>
 
             {/* Loading state */}
@@ -471,7 +615,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* Side-by-side cards — visible once both resolve (success or mixed) */}
+            {/* Side-by-side cards */}
             {comparedBoth && !eitherPending && (summarize1.isSuccess || summarize2.isSuccess) && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="grid lg:grid-cols-2 gap-6">
@@ -491,12 +635,12 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* CompareView — verdict + study plans */}
                 {bothReady && (
                   <CompareView
                     prof1={summarize1.data!}
                     prof2={summarize2.data!}
                     courseCode={sharedCourse || undefined}
+                    studentProfile={profilePayload(studentProfile)}
                   />
                 )}
               </div>
@@ -515,11 +659,14 @@ export default function Home() {
               </p>
             </div>
 
-            <SingleSearchRow
-              professorName={name1} university={uni1} courseCode={course1}
-              onProfessorChange={setName1} onUniversityChange={setUni1} onCourseCodeChange={setCourse1}
-              onSubmit={handleSingleSearch} isPending={summarize1.isPending}
-            />
+            <div className="space-y-3">
+              <SingleSearchRow
+                professorName={name1} university={uni1} courseCode={course1}
+                onProfessorChange={setName1} onUniversityChange={setUni1} onCourseCodeChange={setCourse1}
+                onSubmit={handleSingleSearch} isPending={summarize1.isPending}
+              />
+              <StudentProfilePanel profile={studentProfile} onChange={setStudentProfile} />
+            </div>
 
             {/* Cycling status */}
             <div className="h-6 flex items-center justify-center">
@@ -553,7 +700,11 @@ export default function Home() {
                     ? <NoDataState onSearch={triggerSingleSearch} />
                     : <>
                         <ProfessorCard data={summarize1.data} />
-                        <StudyPlanSection summary={summarize1.data} courseCode={course1 || undefined} />
+                        <StudyPlanSection
+                          summary={summarize1.data}
+                          courseCode={course1 || undefined}
+                          studentProfile={profilePayload(studentProfile)}
+                        />
                       </>
                 )}
               </div>

@@ -8,6 +8,43 @@ const router = Router();
 const SEARCH_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite"];
 const SYNTHESIS_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash"];
 
+interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
+function buildProfileContext(profile?: StudentProfile | null): { context: string; adviceField: string } {
+  if (!profile) return { context: "", adviceField: '  "personalizedAdvice": null' };
+  const { goal, learningStyle, concern, major } = profile;
+  if (!goal && !concern && !major && !(learningStyle?.length)) {
+    return { context: "", adviceField: '  "personalizedAdvice": null' };
+  }
+
+  const lines: string[] = [];
+  if (goal) lines.push(`- Goal: ${goal}`);
+  if (learningStyle?.length) lines.push(`- Learning style: ${learningStyle.join(", ")}`);
+  if (concern) lines.push(`- Concern level: ${concern}`);
+  if (major) lines.push(`- Major/Field: ${major}`);
+
+  const starter = goal ? `Based on your goal to ${goal}` : "Based on your profile";
+
+  const context = `\nStudent profile to tailor advice for:
+${lines.join("\n")}
+Customise ALL advice for this specific student:
+- If goal is easy A/GPA, weight grading leniency and curve heavily in the analysis
+- If goal is learning deeply, weight teaching quality and clarity
+- If concern is very worried, add extra encouragement and must-do survival tips
+- If major matches the course subject, assume higher baseline knowledge
+- If learning style includes hands-on, emphasise lab/project feedback from past students
+`;
+
+  const adviceField = `  "personalizedAdvice": "2-3 sentences written directly to this student, starting with '${starter}...'"`;
+
+  return { context, adviceField };
+}
+
 async function callGemini(
   apiKey: string,
   prompt: string,
@@ -97,6 +134,7 @@ function buildRmpOnlyResponse(
     studyStrategy: `${teacher.firstName} ${teacher.lastName} has a ${teacher.avgRating}/5.0 overall rating from ${teacher.numRatings} reviews on Rate My Professors, teaching ${teacher.department} at ${teacher.school.name}. Difficulty is rated ${teacher.avgDifficulty}/5.0.${teacher.wouldTakeAgainPercent !== -1 ? ` ${teacher.wouldTakeAgainPercent.toFixed(0)}% of students would take this professor again.` : ""}`,
     topQuotes,
     noDataFound: false,
+    personalizedAdvice: null,
     courseSpecificRating: null,
     courseSpecificTips: null,
     shouldTakeCourse: null,
@@ -115,6 +153,9 @@ router.post("/summarize", async (req, res) => {
     university: string;
     courseCode?: string;
   };
+
+  const studentProfile = (req.body as { studentProfile?: StudentProfile }).studentProfile;
+  const { context: profileContext, adviceField } = buildProfileContext(studentProfile);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -182,6 +223,7 @@ router.post("/summarize", async (req, res) => {
 Use EXACTLY the numeric values provided — do not invent different numbers.
 Synthesize the student comments into tags, pros, cons, studyStrategy, and topQuotes.
 ${courseCode ? `\nThe student is asking specifically about course ${courseCode}. Analyze course-specific comments carefully for the course fields.` : ""}
+${profileContext}
 
 ${rmpContext}
 
@@ -199,6 +241,7 @@ Return exactly this JSON (fill in all string/array fields):
   "studyStrategy": "2-3 sentences of practical study advice based on how students describe this professor",
   "topQuotes": [exactly 3 direct or lightly paraphrased student quotes],
   "noDataFound": false,
+${adviceField},
 ${courseJsonFields}
 }
 `;
@@ -216,6 +259,7 @@ ${courseJsonFields}
         data.courseSpecificTips = null;
         data.shouldTakeCourse = null;
       }
+      if (!studentProfile) data.personalizedAdvice = null;
       res.json(data);
       return;
     } catch (err) {
@@ -245,6 +289,7 @@ ${courseJsonFields}
 
   const prompt = `Search ratemyprofessors.com for professor "${professorName}" at "${university}"${courseCode ? `. If reviews mention the course ${courseCode} specifically, prioritize those reviews.` : ""}.
 ${courseSearch}
+${profileContext}
 Look at site:ratemyprofessors.com, Reddit, and any student forums.
 Return ONLY a raw JSON object with NO markdown, no backticks, no explanation:
 {
@@ -260,6 +305,7 @@ Return ONLY a raw JSON object with NO markdown, no backticks, no explanation:
   "studyStrategy": "2-3 sentence study tip",
   "topQuotes": [exactly 3 paraphrased student quotes],
   "noDataFound": boolean (true only if zero reviews exist),
+${adviceField},
 ${courseJsonSearch}
 }
 `;
@@ -272,6 +318,7 @@ ${courseJsonSearch}
       data.courseSpecificTips = null;
       data.shouldTakeCourse = null;
     }
+    if (!studentProfile) data.personalizedAdvice = null;
     res.json(data);
   } catch (err) {
     req.log.error({ err }, "All Gemini models failed");

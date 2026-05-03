@@ -7,6 +7,42 @@ const router = Router();
 // gemini-2.5-flash is the fallback (20 req/day free tier but accessible)
 const MODELS = ["gemini-2.0-flash", "gemini-2.5-flash"];
 
+interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
+function buildProfileContext(profile?: StudentProfile | null): { context: string; adviceField: string } {
+  if (!profile) return { context: "", adviceField: '  "personalizedAdvice": null' };
+  const { goal, learningStyle, concern, major } = profile;
+  if (!goal && !concern && !major && !(learningStyle?.length)) {
+    return { context: "", adviceField: '  "personalizedAdvice": null' };
+  }
+
+  const lines: string[] = [];
+  if (goal) lines.push(`- Goal: ${goal}`);
+  if (learningStyle?.length) lines.push(`- Learning style: ${learningStyle.join(", ")}`);
+  if (concern) lines.push(`- Concern level: ${concern}`);
+  if (major) lines.push(`- Major/Field: ${major}`);
+
+  const starter = goal ? `Based on your goal to ${goal}` : "Based on your profile";
+
+  const context = `\nStudent profile — tailor the verdict and ALL advice for this specific student:
+${lines.join("\n")}
+- If goal is easy A/GPA, weight grading leniency, curve, and assessment difficulty heavily
+- If goal is learning deeply, weight teaching quality, clarity, and depth of material
+- If concern is very worried, make the recommendation extra clear and add must-do survival tips
+- If major matches the subject, factor in deeper intellectual engagement
+- If learning style includes hands-on, emphasise which professor has better lab/project reviews
+`;
+
+  const adviceField = `  "personalizedAdvice": "2-3 sentences written directly to this student starting with '${starter}...', explaining which professor is specifically better for their situation"`;
+
+  return { context, adviceField };
+}
+
 function isRateLimitError(err: unknown): boolean {
   const e = err as { status?: number; statusCode?: number; message?: string };
   const code = e.status ?? e.statusCode;
@@ -57,10 +93,11 @@ async function callGemini(apiKey: string, prompt: string): Promise<string> {
 router.post("/compare-verdict", async (req, res) => {
   console.log("compare-verdict called with:", JSON.stringify(req.body).slice(0, 300));
 
-  const { prof1, prof2, courseCode } = req.body as {
+  const { prof1, prof2, courseCode, studentProfile } = req.body as {
     prof1: Record<string, unknown>;
     prof2: Record<string, unknown>;
     courseCode?: string;
+    studentProfile?: StudentProfile;
   };
 
   if (!prof1 || !prof2) {
@@ -73,6 +110,8 @@ router.post("/compare-verdict", async (req, res) => {
     res.status(500).json({ error: "GEMINI_API_KEY not set" });
     return;
   }
+
+  const { context: profileContext, adviceField } = buildProfileContext(studentProfile);
 
   // Stagger away from the main summarize calls
   await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -88,7 +127,7 @@ router.post("/compare-verdict", async (req, res) => {
 Professor 1: ${fmt(prof1)}
 Professor 2: ${fmt(prof2)}
 Course: ${courseCode ?? "general"}.
-
+${profileContext}
 Return ONLY a JSON object, no markdown, no explanation:
 {
   "winner": "string (full name of recommended professor)",
@@ -97,7 +136,8 @@ Return ONLY a JSON object, no markdown, no explanation:
   "reasons": ["string", "string", "string"],
   "whenToPickLoser": "string",
   "forEngineers": "string",
-  "finalVerdict": "string (2-3 sentences)"
+  "finalVerdict": "string (2-3 sentences)",
+${adviceField}
 }`;
 
   try {
@@ -114,6 +154,7 @@ Return ONLY a JSON object, no markdown, no explanation:
       return;
     }
     const data = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    if (!studentProfile) data.personalizedAdvice = null;
     res.json(data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

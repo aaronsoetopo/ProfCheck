@@ -138,6 +138,19 @@ components:
           type: string
       required:
         - status
+    StudentProfile:
+      type: object
+      properties:
+        goal:
+          type: string
+        learningStyle:
+          type: array
+          items:
+            type: string
+        concern:
+          type: string
+        major:
+          type: string
     SummarizeRequest:
       type: object
       properties:
@@ -147,6 +160,9 @@ components:
           type: string
         courseCode:
           type: string
+        studentProfile:
+          $ref: "#/components/schemas/StudentProfile"
+          nullable: true
       required:
         - professorName
         - university
@@ -193,6 +209,9 @@ components:
             type: string
         noDataFound:
           type: boolean
+        personalizedAdvice:
+          type: string
+          nullable: true
         courseSpecificRating:
           type: number
           minimum: 1
@@ -235,6 +254,9 @@ components:
           $ref: "#/components/schemas/ProfessorSummary"
         courseCode:
           type: string
+        studentProfile:
+          $ref: "#/components/schemas/StudentProfile"
+          nullable: true
       required:
         - professorSummary
     StudyPlanResponse:
@@ -262,6 +284,9 @@ components:
           type: array
           items:
             type: string
+        personalizedAdvice:
+          type: string
+          nullable: true
       required:
         - weeklyPlan
         - examStrategy
@@ -279,6 +304,9 @@ components:
           $ref: "#/components/schemas/ProfessorSummary"
         courseCode:
           type: string
+        studentProfile:
+          $ref: "#/components/schemas/StudentProfile"
+          nullable: true
       required:
         - prof1
         - prof2
@@ -301,6 +329,9 @@ components:
           type: string
         finalVerdict:
           type: string
+        personalizedAdvice:
+          type: string
+          nullable: true
       required:
         - winner
         - confidence

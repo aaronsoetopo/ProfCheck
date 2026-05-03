@@ -7,6 +7,13 @@ import {
 import { useGetStudyPlan } from "@workspace/api-client-react";
 import type { ProfessorSummary, StudyPlanResponse } from "@workspace/api-client-react";
 
+interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
 interface StudyPlanSectionProps {
   summary: ProfessorSummary & {
     professorName?: string;
@@ -15,6 +22,7 @@ interface StudyPlanSectionProps {
     noDataFound?: boolean;
   };
   courseCode?: string;
+  studentProfile?: StudentProfile;
 }
 
 function formatPlanAsText(plan: StudyPlanResponse, profName: string, courseCode?: string): string {
@@ -167,7 +175,7 @@ function PlanContent({ plan }: { plan: StudyPlanResponse }) {
   );
 }
 
-export default function StudyPlanSection({ summary, courseCode }: StudyPlanSectionProps) {
+export default function StudyPlanSection({ summary, courseCode, studentProfile }: StudyPlanSectionProps) {
   const [open, setOpen] = useState(true);
   const [copied, setCopied] = useState(false);
   const studyPlan = useGetStudyPlan();
@@ -177,7 +185,7 @@ export default function StudyPlanSection({ summary, courseCode }: StudyPlanSecti
 
   useEffect(() => {
     studyPlan.mutate({
-      data: { professorSummary: summary, courseCode },
+      data: { professorSummary: summary, courseCode, studentProfile: studentProfile ?? undefined },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -285,7 +293,7 @@ export default function StudyPlanSection({ summary, courseCode }: StudyPlanSecti
                   type="button"
                   className="underline underline-offset-2 font-medium"
                   onClick={() =>
-                    studyPlan.mutate({ data: { professorSummary: summary, courseCode } })
+                    studyPlan.mutate({ data: { professorSummary: summary, courseCode, studentProfile: studentProfile ?? undefined } })
                   }
                 >
                   Try again

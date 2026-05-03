@@ -7,6 +7,42 @@ const router = Router();
 // gemini-2.5-flash is the fallback (20 req/day free tier but accessible)
 const MODELS = ["gemini-2.0-flash", "gemini-2.5-flash"];
 
+interface StudentProfile {
+  goal?: string;
+  learningStyle?: string[];
+  concern?: string;
+  major?: string;
+}
+
+function buildProfileContext(profile?: StudentProfile | null): { context: string; adviceField: string } {
+  if (!profile) return { context: "", adviceField: '  "personalizedAdvice": null' };
+  const { goal, learningStyle, concern, major } = profile;
+  if (!goal && !concern && !major && !(learningStyle?.length)) {
+    return { context: "", adviceField: '  "personalizedAdvice": null' };
+  }
+
+  const lines: string[] = [];
+  if (goal) lines.push(`- Goal: ${goal}`);
+  if (learningStyle?.length) lines.push(`- Learning style: ${learningStyle.join(", ")}`);
+  if (concern) lines.push(`- Concern level: ${concern}`);
+  if (major) lines.push(`- Major/Field: ${major}`);
+
+  const starter = goal ? `Based on your goal to ${goal}` : "Based on your profile";
+
+  const context = `\nStudent profile — tailor ALL advice for this specific student:
+${lines.join("\n")}
+- If goal is easy A/GPA, focus on grading patterns, assignment weights, and curve
+- If goal is learning deeply, prioritise engagement strategies and deeper resources
+- If concern is very worried, add strong encouragement and concrete must-do survival tips
+- If major matches the subject, suggest advanced resources
+- If learning style includes hands-on, emphasise project work and office hours
+`;
+
+  const adviceField = `  "personalizedAdvice": "2-3 sentences written directly to this student starting with '${starter}...'"`;
+
+  return { context, adviceField };
+}
+
 function isRateLimitError(err: unknown): boolean {
   const e = err as { status?: number; statusCode?: number; message?: string };
   const code = e.status ?? e.statusCode;
@@ -57,9 +93,10 @@ async function callGemini(apiKey: string, prompt: string): Promise<string> {
 router.post("/study-plan", async (req, res) => {
   console.log("study-plan called with:", JSON.stringify(req.body).slice(0, 300));
 
-  const { professorSummary, courseCode } = req.body as {
+  const { professorSummary, courseCode, studentProfile } = req.body as {
     professorSummary: Record<string, unknown>;
     courseCode?: string;
+    studentProfile?: StudentProfile;
   };
 
   if (!professorSummary) {
@@ -77,11 +114,13 @@ router.post("/study-plan", async (req, res) => {
   const university = (professorSummary.university as string | undefined) ?? "";
   const courseLabel = courseCode ?? "their course";
 
+  const { context: profileContext, adviceField } = buildProfileContext(studentProfile);
+
   // Stagger away from the main summarize call
   await new Promise((resolve) => setTimeout(resolve, 3000));
 
   const prompt = `You are a study advisor. Based on what you know about professor ${profName}${university ? ` at ${university}` : ""} teaching ${courseLabel}, give study advice drawing on typical student reviews from ratemyprofessors.com and Reddit.
-
+${profileContext}
 Return ONLY a JSON object, no markdown, no explanation:
 {
   "weeklyPlan": "string",
@@ -90,7 +129,8 @@ Return ONLY a JSON object, no markdown, no explanation:
   "doThis": ["string", "string", "string"],
   "avoidThis": ["string", "string", "string"],
   "timeCommitment": "string",
-  "redditInsights": ["string", "string"]
+  "redditInsights": ["string", "string"],
+${adviceField}
 }`;
 
   try {
@@ -107,6 +147,7 @@ Return ONLY a JSON object, no markdown, no explanation:
       return;
     }
     const data = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    if (!studentProfile) data.personalizedAdvice = null;
     res.json(data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

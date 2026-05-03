@@ -33,6 +33,7 @@ export interface ProfessorSummary {
   studyStrategy: string;
   topQuotes: string[];
   noDataFound?: boolean;
+  personalizedAdvice?: string | null;
   /**
    * @minimum 1
    * @maximum 5

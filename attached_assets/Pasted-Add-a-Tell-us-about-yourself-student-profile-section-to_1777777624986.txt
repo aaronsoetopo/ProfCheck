@@ -1,0 +1,69 @@
+Add a "Tell us about yourself" student profile section to the 
+search form. This is a collapsible panel (collapsed by default, 
+with a "Personalize my results ▾" toggle button).
+
+Inside the panel add these fields:
+
+1. STUDENT TYPE — radio button group (select one):
+   - "I want an easy A / high GPA"
+   - "I want to actually learn the material deeply"  
+   - "I'm a first-time student in this subject"
+   - "I'm an advanced student / taken similar courses"
+   - "I'm balancing heavy workload (job, other hard classes)"
+
+2. LEARNING STYLE — checkbox group (select all that apply):
+   - "I learn best from lectures"
+   - "I prefer hands-on projects and labs"
+   - "I need lots of feedback on my work"
+   - "I study better solo"
+   - "I prefer group work and discussion"
+
+3. CONCERN LEVEL — single dropdown:
+   - "Just exploring options"
+   - "Somewhat concerned about passing"
+   - "Very worried — this is a required course I must pass"
+   - "This course affects my GPA significantly"
+
+4. MAJOR / FIELD — short text input (e.g. "Electrical Engineering",
+   "Pre-med", "Business") — optional.
+
+Collect all of this into a studentProfile object:
+{
+  goal: string,
+  learningStyle: array of strings,
+  concern: string,
+  major: string
+}
+
+Pass studentProfile to /api/summarize, /api/study-plan, and 
+/api/compare-verdict in the request body.
+
+Update ALL THREE backend Gemini prompts to include this context 
+when studentProfile is provided. Append this to each prompt:
+
+"The student has this profile:
+- Goal: [studentProfile.goal]
+- Learning style: [studentProfile.learningStyle joined by ', ']
+- Concern level: [studentProfile.concern]
+- Major: [studentProfile.major]
+
+Tailor ALL advice, the study strategy, and the final verdict 
+specifically to this student. For example:
+- If goal is 'easy A', weight grading leniency and curve heavily
+- If goal is 'learn deeply', weight teaching quality and clarity
+- If concern is 'very worried', add extra encouragement and 
+  specific must-do survival tips
+- If major matches the course subject, assume higher baseline 
+  knowledge
+- If learning style includes 'hands-on', emphasize lab/project 
+  reviews from past students
+
+Add a personalizedAdvice field to the JSON response of ALL 
+three routes:
+personalizedAdvice: string (2-3 sentences written directly 
+to THIS student based on their profile, starting with 
+'Based on your goal to [goal]...')"
+
+In the UI, display personalizedAdvice in a highlighted box at 
+the very top of the professor card with a "✦ Personalized for 
+you" label, styled distinctly from the rest of the card.

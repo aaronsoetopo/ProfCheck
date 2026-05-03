@@ -12,6 +12,7 @@ export * from "./errorResponse";
 export * from "./healthStatus";
 export * from "./professorSummary";
 export * from "./professorSummaryShouldTakeCourse";
+export * from "./studentProfile";
 export * from "./studyPlanRequest";
 export * from "./studyPlanResponse";
 export * from "./summarizeRequest";

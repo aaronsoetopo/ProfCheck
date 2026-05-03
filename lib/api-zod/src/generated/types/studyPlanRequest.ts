@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProfessorSummary } from "./professorSummary";
+import type { StudentProfile } from "./studentProfile";
 
 export interface StudyPlanRequest {
   professorSummary: ProfessorSummary;
   courseCode?: string;
+  studentProfile?: StudentProfile | null;
 }
