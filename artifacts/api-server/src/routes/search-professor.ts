@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const router = Router();
 
@@ -126,39 +125,6 @@ export async function fetchRmpData(
   return { teacher: match, ratings };
 }
 
-async function geminiGoogleSearchFallback(
-  professorName: string,
-  university: string,
-  apiKey: string,
-): Promise<Record<string, unknown>> {
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
-    tools: [{ googleSearch: {} }],
-  } as Parameters<typeof genAI.getGenerativeModel>[0]);
-
-  const prompt = `
-    Search the web for student reviews of professor "${professorName}" at "${university}".
-    Search site:ratemyprofessors.com, Reddit, and any student forums.
-    Return ONLY a raw JSON object with NO markdown, no backticks:
-    {
-      "professorName": string, "university": string,
-      "overallScore": number (1.0-5.0), "difficulty": number (1.0-5.0),
-      "wouldTakeAgainPercent": number (0-100), "numRatings": number,
-      "tags": [exactly 5 short strings], "pros": [exactly 3 strings],
-      "cons": [exactly 3 strings], "studyStrategy": string,
-      "topQuotes": [exactly 3 paraphrased student quotes],
-      "noDataFound": boolean
-    }
-  `;
-
-  const result = await model.generateContent(prompt);
-  const text = result.response.text();
-  const clean = text.replace(/```json/gi, "").replace(/```/g, "").trim();
-  const jsonMatch = clean.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error("No JSON found in Gemini response");
-  return JSON.parse(jsonMatch[0]) as Record<string, unknown>;
-}
 
 router.get("/autocomplete", async (req, res) => {
   const q = ((req.query.q as string) ?? "").trim();
@@ -197,19 +163,8 @@ router.post("/search-professor", async (req, res) => {
     req.log.info({ numRatings: rmpData.teacher.numRatings, school: rmpData.teacher.school.name }, "RMP match found");
     res.json({ source: "rmp", ...rmpData.teacher, ratings: rmpData.ratings });
   } catch (err) {
-    req.log.warn({ err }, "RMP lookup failed, falling back to Gemini");
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (!geminiKey) {
-      res.status(500).json({ error: "RMP lookup failed and GEMINI_API_KEY not set" });
-      return;
-    }
-    try {
-      const fallback = await geminiGoogleSearchFallback(professorName, university, geminiKey);
-      res.json({ source: "gemini", ...fallback });
-    } catch (geminiErr) {
-      req.log.error({ err: geminiErr }, "Gemini fallback also failed");
-      res.status(500).json({ error: "Both RMP and Gemini fallback failed" });
-    }
+    req.log.warn({ err }, "RMP lookup failed");
+    res.status(500).json({ error: "Professor not found on Rate My Professors. Check the name and university and try again." });
   }
 });
 

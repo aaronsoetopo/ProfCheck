@@ -1,12 +1,9 @@
 import { Router } from "express";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import Groq from "groq-sdk";
 import { SummarizeProfessorBody } from "@workspace/api-zod";
 import { fetchRmpData } from "./search-professor";
 
 const router = Router();
-
-const SEARCH_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite"];
-const SYNTHESIS_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash"];
 
 interface StudentProfile {
   goal?: string;
@@ -45,38 +42,34 @@ Customise ALL advice for this specific student:
   return { context, adviceField };
 }
 
-async function callGemini(
-  apiKey: string,
-  prompt: string,
-  models: string[],
-  useSearch: boolean,
-): Promise<string> {
-  const genAI = new GoogleGenerativeAI(apiKey);
-  let lastErr: unknown;
-  for (const modelName of models) {
-    try {
-      const opts: Parameters<typeof genAI.getGenerativeModel>[0] = { model: modelName };
-      if (useSearch) {
-        (opts as unknown as Record<string, unknown>).tools = [{ googleSearch: {} }];
-      }
-      const model = genAI.getGenerativeModel(opts);
-      const result = await model.generateContent(prompt);
-      return result.response.text();
-    } catch (err) {
-      lastErr = err;
-      const status = (err as { status?: number }).status;
-      if (status === 429 || status === 503) continue;
-      throw err;
-    }
-  }
-  throw lastErr;
-}
+async function callGroq(groq: Groq, userPrompt: string): Promise<Record<string, unknown>> {
+  const completion = await groq.chat.completions.create({
+    model: "llama-3.3-70b-versatile",
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a helpful professor review analyst. Always respond with ONLY raw valid JSON. No markdown, no backticks, no explanation. Just the JSON object.",
+      },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.7,
+    max_tokens: 1500,
+    response_format: { type: "json_object" },
+  });
 
-function extractJson(text: string): Record<string, unknown> {
-  const clean = text.replace(/```json/gi, "").replace(/```/g, "").trim();
-  const match = clean.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error("No JSON found in response");
-  return JSON.parse(match[0]) as Record<string, unknown>;
+  const raw = completion.choices[0].message.content ?? "";
+  console.log("Raw Groq response (summarize):", raw.slice(0, 500));
+
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error("No JSON found in Groq response");
+    data = JSON.parse(match[0]) as Record<string, unknown>;
+  }
+  return data;
 }
 
 function buildRmpOnlyResponse(
@@ -157,12 +150,14 @@ router.post("/summarize", async (req, res) => {
   const studentProfile = (req.body as { studentProfile?: StudentProfile }).studentProfile;
   const { context: profileContext, adviceField } = buildProfileContext(studentProfile);
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    req.log.error("GEMINI_API_KEY is not set");
-    res.status(500).json({ error: "Server configuration error: GEMINI_API_KEY not set" });
+    req.log.error("GROQ_API_KEY is not set");
+    res.status(500).json({ error: "Server configuration error: GROQ_API_KEY not set" });
     return;
   }
+
+  const groq = new Groq({ apiKey });
 
   // Step 1: Try to get real RMP data
   let rmpResult: Awaited<ReturnType<typeof fetchRmpData>> = null;
@@ -175,10 +170,10 @@ router.post("/summarize", async (req, res) => {
       );
     }
   } catch (err) {
-    req.log.warn({ err }, "RMP lookup failed, will use Gemini web search");
+    req.log.warn({ err }, "RMP lookup failed");
   }
 
-  // Step 2a: We have RMP data — synthesize with Gemini
+  // Step 2a: We have RMP data — synthesize with Groq
   if (rmpResult) {
     const { teacher, ratings } = rmpResult;
     const comments = ratings.map((r) => r.comment).filter(Boolean).slice(0, 15).join("\n- ");
@@ -194,16 +189,16 @@ router.post("/summarize", async (req, res) => {
     const courseComments = courseFilter.map((r) => r.comment as string).filter(Boolean).slice(0, 8).join("\n- ");
 
     const rmpContext =
-      `REAL Rate My Professors data for ${teacher.firstName} ${teacher.lastName} at ${teacher.school.name}:\n` +
+      `Here is real data scraped from Rate My Professor for ${teacher.firstName} ${teacher.lastName} at ${teacher.school.name}:\n` +
       `Overall Rating: ${teacher.avgRating}/5.0\n` +
       `Difficulty: ${teacher.avgDifficulty}/5.0\n` +
       `Would Take Again: ${wouldTakeAgain === null ? "N/A" : wouldTakeAgain + "%"}\n` +
       `Number of Ratings: ${teacher.numRatings}\n` +
       `Department: ${teacher.department}\n` +
       `Top Tags: ${teacher.teacherRatingTags.map((t) => t.tagName).join(", ")}\n` +
-      `\nAll student comments:\n- ${comments}` +
+      `\nRecent student reviews:\n- ${comments}` +
       (courseCode && courseComments
-        ? `\n\nComments mentioning ${courseCode}:\n- ${courseComments}`
+        ? `\n\nReviews mentioning ${courseCode}:\n- ${courseComments}`
         : "");
 
     const courseJsonFields = courseCode
@@ -212,22 +207,22 @@ router.post("/summarize", async (req, res) => {
   "shouldTakeCourse": {
     "verdict": "<one of: Highly Recommended | Recommended | Neutral | Avoid | Depends on your goals>",
     "reason": "<2-3 sentences explaining the verdict based on student reviews for ${courseCode}>",
-    "bestFor": "<who this course+professor combo is best for, e.g. 'Students who want deep understanding over easy grades'>",
+    "bestFor": "<who this course+professor combo is best for>",
     "watchOut": "<biggest single warning from past students about ${courseCode} with this professor>"
   }`
       : `  "courseSpecificRating": null,
   "courseSpecificTips": null,
   "shouldTakeCourse": null`;
 
-    const prompt = `You have real Rate My Professors data below. Return ONLY a raw JSON object with NO markdown, no backticks.
+    const prompt = `${rmpContext}
+
+Based on this real data, generate the following JSON.
 Use EXACTLY the numeric values provided — do not invent different numbers.
-Synthesize the student comments into tags, pros, cons, studyStrategy, and topQuotes.
-${courseCode ? `\nThe student is asking specifically about course ${courseCode}. Analyze course-specific comments carefully for the course fields.` : ""}
+Synthesize the student reviews into tags, pros, cons, studyStrategy, and topQuotes.
+${courseCode ? `\nThe student is asking specifically about course ${courseCode}. Analyze course-specific reviews carefully.` : ""}
 ${profileContext}
 
-${rmpContext}
-
-Return exactly this JSON (fill in all string/array fields):
+Return exactly this JSON:
 {
   "professorName": "${teacher.firstName} ${teacher.lastName}",
   "university": "${teacher.school.name}",
@@ -235,20 +230,18 @@ Return exactly this JSON (fill in all string/array fields):
   "difficulty": ${teacher.avgDifficulty},
   "wouldTakeAgain": ${wouldTakeAgain},
   "numRatings": ${teacher.numRatings},
-  "tags": [exactly 5 short tag strings synthesized from the comments],
-  "pros": [exactly 3 concise factual bullet points about teaching strengths — describe patterns and behaviours, e.g. 'Curves exams when class average is low', 'Posts slides before class', 'Explains concepts multiple ways until students understand' — NOT direct student quotes],
-  "cons": [exactly 3 concise factual bullet points about drawbacks or watch-outs — describe patterns, e.g. 'Moves through material very fast', 'Cold-calls students frequently', 'Homework is graded very strictly' — NOT direct student quotes],
+  "tags": [exactly 5 short tag strings synthesized from the reviews],
+  "pros": [exactly 3 concise factual bullet points about teaching strengths — describe patterns and behaviours, NOT direct student quotes],
+  "cons": [exactly 3 concise factual bullet points about drawbacks or watch-outs — describe patterns, NOT direct student quotes],
   "studyStrategy": "2-3 sentences of practical study advice based on how students describe this professor",
   "topQuotes": [exactly 3 direct or lightly paraphrased student quotes],
   "noDataFound": false,
 ${adviceField},
 ${courseJsonFields}
-}
-`;
+}`;
 
     try {
-      const text = await callGemini(apiKey, prompt, SYNTHESIS_MODELS, false);
-      const data = extractJson(text);
+      const data = await callGroq(groq, prompt);
       data.overallScore = teacher.avgRating;
       data.difficulty = teacher.avgDifficulty;
       data.wouldTakeAgain = wouldTakeAgain;
@@ -263,23 +256,19 @@ ${courseJsonFields}
       res.json(data);
       return;
     } catch (err) {
-      req.log.warn({ err }, "Gemini unavailable, returning RMP-only response");
+      req.log.warn({ err }, "Groq unavailable, returning RMP-only response");
       res.json(buildRmpOnlyResponse(teacher, ratings));
       return;
     }
   }
 
-  // Step 2b: No RMP data — use Gemini with web search grounding
-  const courseSearch = courseCode
-    ? `Also search Reddit and student forums for "${professorName} ${courseCode} ${university} review". If reviews mention ${courseCode} specifically, prioritize those.`
-    : "";
-
+  // Step 2b: No RMP data — ask Groq to reason from training knowledge
   const courseJsonSearch = courseCode
-    ? `  "courseSpecificRating": number (1.0-5.0 for ${courseCode} specifically, null if no data),
+    ? `  "courseSpecificRating": <number 1.0-5.0 for ${courseCode} specifically, or null if no data>,
   "courseSpecificTips": [exactly 3 tips for ${courseCode} with this professor],
   "shouldTakeCourse": {
     "verdict": "Highly Recommended | Recommended | Neutral | Avoid | Depends on your goals",
-    "reason": "2-3 sentences based on reviews for ${courseCode}",
+    "reason": "2-3 sentences based on available data for ${courseCode}",
     "bestFor": "who this course+professor combo is best for",
     "watchOut": "biggest warning from past students"
   }`
@@ -287,32 +276,28 @@ ${courseJsonFields}
   "courseSpecificTips": null,
   "shouldTakeCourse": null`;
 
-  const prompt = `Search ratemyprofessors.com for professor "${professorName}" at "${university}"${courseCode ? `. If reviews mention the course ${courseCode} specifically, prioritize those reviews.` : ""}.
-${courseSearch}
+  const prompt = `Provide a professor summary for "${professorName}" at "${university}"${courseCode ? ` for course ${courseCode}` : ""} based on any knowledge you have from Rate My Professors data, Reddit, and student forums.
 ${profileContext}
-Look at site:ratemyprofessors.com, Reddit, and any student forums.
-Return ONLY a raw JSON object with NO markdown, no backticks, no explanation:
+Return ONLY a raw JSON object:
 {
-  "professorName": string,
-  "university": string,
-  "overallScore": number (1.0-5.0),
-  "difficulty": number (1.0-5.0),
-  "wouldTakeAgain": number (0-100) or null,
-  "numRatings": number,
+  "professorName": "${professorName}",
+  "university": "${university}",
+  "overallScore": <number 1.0-5.0 or null>,
+  "difficulty": <number 1.0-5.0 or null>,
+  "wouldTakeAgain": <number 0-100 or null>,
+  "numRatings": <number or 0>,
   "tags": [exactly 5 short strings],
-  "pros": [exactly 3 concise factual bullet points about teaching strengths and patterns — NOT direct student quotes],
-  "cons": [exactly 3 concise factual bullet points about drawbacks and watch-outs — NOT direct student quotes],
+  "pros": [exactly 3 concise factual bullet points about teaching strengths — NOT direct student quotes],
+  "cons": [exactly 3 concise factual bullet points about drawbacks — NOT direct student quotes],
   "studyStrategy": "2-3 sentence study tip",
   "topQuotes": [exactly 3 paraphrased student quotes],
-  "noDataFound": boolean (true only if zero reviews exist),
+  "noDataFound": <true only if you have zero information about this professor>,
 ${adviceField},
 ${courseJsonSearch}
-}
-`;
+}`;
 
   try {
-    const text = await callGemini(apiKey, prompt, SEARCH_MODELS, true);
-    const data = extractJson(text);
+    const data = await callGroq(groq, prompt);
     if (!courseCode) {
       data.courseSpecificRating = null;
       data.courseSpecificTips = null;
@@ -321,7 +306,7 @@ ${courseJsonSearch}
     if (!studentProfile) data.personalizedAdvice = null;
     res.json(data);
   } catch (err) {
-    req.log.error({ err }, "All Gemini models failed");
+    req.log.error({ err }, "Groq call failed for summarize");
     res.status(500).json({ error: "Failed to summarize professor. Please try again in a moment." });
   }
 });
