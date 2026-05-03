@@ -15,6 +15,8 @@ export interface SummarizeRequest {
 }
 
 export interface ProfessorSummary {
+  professorName?: string;
+  university?: string;
   /**
    * @minimum 1
    * @maximum 5
@@ -29,12 +31,15 @@ export interface ProfessorSummary {
    * @minimum 0
    * @maximum 100
    */
-  wouldTakeAgain: number;
+  wouldTakeAgain?: number | null;
+  /** @minimum 0 */
+  numRatings?: number;
   tags: string[];
   pros: string[];
   cons: string[];
   studyStrategy: string;
   topQuotes: string[];
+  noDataFound?: boolean;
 }
 
 export interface ErrorResponse {

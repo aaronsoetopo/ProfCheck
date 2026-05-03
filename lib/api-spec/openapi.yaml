@@ -79,6 +79,10 @@ components:
     ProfessorSummary:
       type: object
       properties:
+        professorName:
+          type: string
+        university:
+          type: string
         overallScore:
           type: number
           minimum: 1
@@ -91,6 +95,10 @@ components:
           type: number
           minimum: 0
           maximum: 100
+          nullable: true
+        numRatings:
+          type: integer
+          minimum: 0
         tags:
           type: array
           items:
@@ -109,10 +117,11 @@ components:
           type: array
           items:
             type: string
+        noDataFound:
+          type: boolean
       required:
         - overallScore
         - difficulty
-        - wouldTakeAgain
         - tags
         - pros
         - cons

@@ -31,7 +31,11 @@ export const summarizeProfessorResponseDifficultyMax = 5;
 export const summarizeProfessorResponseWouldTakeAgainMin = 0;
 export const summarizeProfessorResponseWouldTakeAgainMax = 100;
 
+export const summarizeProfessorResponseNumRatingsMin = 0;
+
 export const SummarizeProfessorResponse = zod.object({
+  professorName: zod.string().optional(),
+  university: zod.string().optional(),
   overallScore: zod
     .number()
     .min(1)
@@ -40,10 +44,16 @@ export const SummarizeProfessorResponse = zod.object({
   wouldTakeAgain: zod
     .number()
     .min(summarizeProfessorResponseWouldTakeAgainMin)
-    .max(summarizeProfessorResponseWouldTakeAgainMax),
+    .max(summarizeProfessorResponseWouldTakeAgainMax)
+    .nullish(),
+  numRatings: zod
+    .number()
+    .min(summarizeProfessorResponseNumRatingsMin)
+    .optional(),
   tags: zod.array(zod.string()),
   pros: zod.array(zod.string()),
   cons: zod.array(zod.string()),
   studyStrategy: zod.string(),
   topQuotes: zod.array(zod.string()),
+  noDataFound: zod.boolean().optional(),
 });
