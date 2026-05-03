@@ -167,7 +167,11 @@ export default function CompareView({ prof1, prof2, courseCode }: CompareViewPro
   const verdict = useGetCompareVerdict();
 
   useEffect(() => {
-    verdict.mutate({ data: { prof1, prof2, courseCode } });
+    // 2s delay to let the summarize calls clear the rate-limit window first
+    const timer = setTimeout(() => {
+      verdict.mutate({ data: { prof1, prof2, courseCode } });
+    }, 2000);
+    return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
