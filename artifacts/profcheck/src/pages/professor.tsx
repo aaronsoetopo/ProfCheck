@@ -14,9 +14,9 @@ import { useStore } from "@/lib/store";
 import { profilePayload, isNoData } from "@/lib/types";
 import type { ProfData, StudentVoice, NegativeVoice, RatingBreakdown } from "@/lib/types";
 
-// ─── Score Dial (compact 80px for header) ────────────────────────────────────
+// ─── Score Dial (header) ─────────────────────────────────────────────────────
 
-const R2 = 30, CX2 = 40, CY2 = 40;
+const R2 = 38, CX2 = 50, CY2 = 50;
 const CIRC2 = 2 * Math.PI * R2;
 const TRACK2 = CIRC2 * 0.75;
 const GAP2 = CIRC2 - TRACK2;
@@ -41,19 +41,19 @@ function CompactScoreDial({ score }: { score: number }) {
   useEffect(() => { const id = requestAnimationFrame(() => setAnimated(true)); return () => cancelAnimationFrame(id); }, [score]);
   const color = scoreColor(score);
   return (
-    <div className="relative flex items-center justify-center" style={{ width: 80, height: 80 }}>
-      <svg viewBox="0 0 80 80" width={80} height={80}>
-        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={6}
+    <div className="relative flex items-center justify-center" style={{ width: 100, height: 100 }}>
+      <svg viewBox="0 0 100 100" width={100} height={100}>
+        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={7}
           strokeDasharray={`${TRACK2} ${GAP2}`} strokeLinecap="round" transform={`rotate(-225,${CX2},${CY2})`} />
-        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke={color} strokeWidth={6}
+        <circle cx={CX2} cy={CY2} r={R2} fill="none" stroke={color} strokeWidth={7}
           strokeDasharray={`${TRACK2} ${GAP2}`}
           strokeDashoffset={animated ? targetOffset : TRACK2}
           strokeLinecap="round" transform={`rotate(-225,${CX2},${CY2})`}
-          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)", filter: `drop-shadow(0 0 4px ${color}88)` }} />
+          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)", filter: `drop-shadow(0 0 6px ${color}99)` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-bold text-lg leading-none" style={{ color }}>{score.toFixed(1)}</span>
-        <span className="text-[8px] text-muted-foreground mt-0.5">/ 5</span>
+        <span className="font-bold leading-none" style={{ color, fontSize: 28 }}>{score.toFixed(1)}</span>
+        <span className="text-[9px] text-muted-foreground mt-0.5">/ 5</span>
       </div>
     </div>
   );
