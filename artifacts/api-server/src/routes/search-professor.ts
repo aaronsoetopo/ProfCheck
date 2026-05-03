@@ -160,6 +160,24 @@ async function geminiGoogleSearchFallback(
   return JSON.parse(jsonMatch[0]) as Record<string, unknown>;
 }
 
+router.get("/autocomplete", async (req, res) => {
+  const q = ((req.query.q as string) ?? "").trim();
+  if (q.length < 2) { res.json([]); return; }
+  try {
+    const teachers = await searchTeachers(q);
+    res.json(
+      teachers.slice(0, 8).map((t) => ({
+        name: `${t.firstName} ${t.lastName}`,
+        school: t.school.name,
+        rating: t.avgRating,
+        numRatings: t.numRatings,
+      })),
+    );
+  } catch {
+    res.json([]);
+  }
+});
+
 router.post("/search-professor", async (req, res) => {
   const { professorName, university } = req.body as {
     professorName?: string;

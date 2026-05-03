@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   SlidersHorizontal,
+  Star,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ProfessorCard from "@/components/professor-card";
@@ -31,13 +32,13 @@ import StudyPlanSection from "@/components/study-plan-section";
 // ─── Student Profile ──────────────────────────────────────────────────────────
 
 interface StudentProfile {
-  goal: string;
+  goals: string[];
   learningStyle: string[];
   concern: string;
   major: string;
 }
 
-const EMPTY_PROFILE: StudentProfile = { goal: "", learningStyle: [], concern: "", major: "" };
+const EMPTY_PROFILE: StudentProfile = { goals: [], learningStyle: [], concern: "", major: "" };
 
 const GOALS = [
   "I want an easy A / high GPA",
@@ -71,7 +72,7 @@ function StudentProfilePanel({
 }) {
   const [open, setOpen] = useState(false);
   const hasAnyValue =
-    profile.goal || profile.learningStyle.length > 0 || profile.concern || profile.major;
+    (profile.goals ?? []).length > 0 || (profile.learningStyle ?? []).length > 0 || profile.concern || profile.major;
 
   return (
     <div className="rounded-xl border border-border bg-card/50 overflow-hidden">
@@ -96,20 +97,24 @@ function StudentProfilePanel({
 
       {open && (
         <div className="border-t border-border/60 px-4 pb-5 pt-4 space-y-5">
-          {/* 1 · Student Type */}
+          {/* 1 · Student Type — multiple select */}
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2.5">
-              1 · Student Type
+              1 · Student Type — pick all that apply
             </p>
             <div className="space-y-2">
               {GOALS.map((goal) => (
                 <label key={goal} className="flex items-center gap-2.5 cursor-pointer group">
                   <input
-                    type="radio"
-                    name="studentGoal"
+                    type="checkbox"
                     value={goal}
-                    checked={profile.goal === goal}
-                    onChange={() => onChange({ ...profile, goal })}
+                    checked={profile.goals.includes(goal)}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...profile.goals, goal]
+                        : profile.goals.filter((g) => g !== goal);
+                      onChange({ ...profile, goals: next });
+                    }}
                     className="accent-violet-600 w-4 h-4 shrink-0"
                   />
                   <span className="text-sm text-foreground/75 group-hover:text-foreground transition-colors leading-snug">
@@ -160,9 +165,7 @@ function StudentProfilePanel({
             >
               <option value="">Select your concern level…</option>
               {CONCERNS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
+                <option key={c} value={c}>{c}</option>
               ))}
             </select>
           </div>
@@ -186,6 +189,126 @@ function StudentProfilePanel({
   );
 }
 
+// ─── Professor Autocomplete ───────────────────────────────────────────────────
+
+interface AutocompleteSuggestion {
+  name: string;
+  school: string;
+  rating: number;
+  numRatings: number;
+}
+
+function ProfessorAutocomplete({
+  value,
+  onChange,
+  onSelect,
+  placeholder,
+  required,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSelect: (name: string, school: string) => void;
+  placeholder: string;
+  required?: boolean;
+  className?: string;
+}) {
+  const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const fetchSuggestions = (q: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (q.trim().length < 2) {
+      setSuggestions([]);
+      setOpen(false);
+      return;
+    }
+    timerRef.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q.trim())}`);
+        if (res.ok) {
+          const data = (await res.json()) as AutocompleteSuggestion[];
+          setSuggestions(data);
+          setOpen(data.length > 0);
+        }
+      } catch {
+        // silent — just no suggestions
+      } finally {
+        setLoading(false);
+      }
+    }, 320);
+  };
+
+  useEffect(() => {
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+  }, []);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={containerRef} className={`relative ${className ?? ""}`}>
+      <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground z-10 pointer-events-none" />
+      <input
+        type="text"
+        placeholder={placeholder}
+        required={required}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          fetchSuggestions(e.target.value);
+        }}
+        onFocus={() => { if (suggestions.length > 0) setOpen(true); }}
+        autoComplete="off"
+        className="flex h-11 w-full rounded-md border border-input bg-background pl-9 pr-8 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      />
+      {loading && (
+        <Loader2 className="absolute right-3 top-3 w-4 h-4 animate-spin text-muted-foreground pointer-events-none" />
+      )}
+
+      {open && suggestions.length > 0 && (
+        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden">
+          {suggestions.map((s, i) => (
+            <button
+              key={i}
+              type="button"
+              onMouseDown={() => {
+                onSelect(s.name, s.school);
+                setOpen(false);
+                setSuggestions([]);
+              }}
+              className="w-full text-left px-4 py-2.5 hover:bg-muted transition-colors flex items-center justify-between gap-3 border-b border-border/40 last:border-0"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{s.school}</p>
+              </div>
+              {s.rating > 0 && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                  <span className="text-xs font-bold text-foreground/70">{s.rating.toFixed(1)}</span>
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function isNoData(data: { noDataFound?: boolean; overallScore?: number | null } | undefined) {
@@ -193,9 +316,16 @@ function isNoData(data: { noDataFound?: boolean; overallScore?: number | null } 
   return data.noDataFound === true || data.overallScore == null || data.overallScore === 0;
 }
 
-function profilePayload(p: StudentProfile): StudentProfile | undefined {
-  if (!p.goal && !p.concern && !p.major && !p.learningStyle.length) return undefined;
-  return p;
+function profilePayload(p: StudentProfile): Record<string, unknown> | undefined {
+  const goals = p.goals ?? [];
+  const styles = p.learningStyle ?? [];
+  if (!goals.length && !p.concern && !p.major && !styles.length) return undefined;
+  return {
+    goal: goals.length ? goals.join(", ") : undefined,
+    learningStyle: styles.length ? styles : undefined,
+    concern: p.concern || undefined,
+    major: p.major || undefined,
+  };
 }
 
 const STATUS_MESSAGES = [
@@ -239,6 +369,7 @@ interface SingleSearchRowProps {
   onProfessorChange: (v: string) => void;
   onUniversityChange: (v: string) => void;
   onCourseCodeChange: (v: string) => void;
+  onSelectSuggestion: (name: string, school: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   isPending: boolean;
 }
@@ -246,32 +377,35 @@ interface SingleSearchRowProps {
 function SingleSearchRow({
   professorName, university, courseCode,
   onProfessorChange, onUniversityChange, onCourseCodeChange,
-  onSubmit, isPending,
+  onSelectSuggestion, onSubmit, isPending,
 }: SingleSearchRowProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-2.5">
       <div className="flex flex-col sm:flex-row gap-2.5">
-        <div className="relative flex-1">
-          <User className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-          <Input type="text" placeholder="Professor Name" className="pl-10 h-12 text-base"
-            value={professorName} onChange={(e) => onProfessorChange(e.target.value)} required />
-        </div>
+        <ProfessorAutocomplete
+          value={professorName}
+          onChange={onProfessorChange}
+          onSelect={onSelectSuggestion}
+          placeholder="Professor Name"
+          required
+          className="flex-1"
+        />
         <div className="relative flex-1">
           <School className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-          <Input type="text" placeholder="University (e.g. MIT, Stanford)" className="pl-10 h-12 text-base"
+          <Input type="text" placeholder="University (e.g. MIT, Stanford)" className="pl-10 h-11 text-sm"
             value={university} onChange={(e) => onUniversityChange(e.target.value)} required />
         </div>
-        <Button type="submit" className="h-12 px-6 text-base" disabled={isPending}>
+        <Button type="submit" className="h-11 px-6 text-base" disabled={isPending}>
           {isPending
             ? <Loader2 className="w-5 h-5 animate-spin" />
             : <> Search <ArrowRight className="ml-2 w-4 h-4" /> </>}
         </Button>
       </div>
-      <div className="relative max-w-xs">
+      <div className="relative">
         <Hash className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
         <Input
           type="text"
-          placeholder="e.g. MATH 101, CS 50 — optional"
+          placeholder="Course code — optional (e.g. MATH 192)"
           className="pl-9 h-10 text-sm text-muted-foreground placeholder:text-muted-foreground/60"
           value={courseCode}
           onChange={(e) => onCourseCodeChange(e.target.value)}
@@ -290,6 +424,8 @@ interface CompareFormProps {
   onName1Change: (v: string) => void; onUni1Change: (v: string) => void;
   onName2Change: (v: string) => void; onUni2Change: (v: string) => void;
   onCourseChange: (v: string) => void;
+  onSelectProf1: (name: string, school: string) => void;
+  onSelectProf2: (name: string, school: string) => void;
   onSwap: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isPending: boolean;
@@ -298,38 +434,36 @@ interface CompareFormProps {
 function CompareForm({
   name1, uni1, name2, uni2, courseCode,
   onName1Change, onUni1Change, onName2Change, onUni2Change,
-  onCourseChange, onSwap, onSubmit, isPending,
+  onCourseChange, onSelectProf1, onSelectProf2, onSwap, onSubmit, isPending,
 }: CompareFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      {/* Shared course code */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-xs">
-          <Hash className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Shared course code — optional (e.g. MATH 101)"
-            className="pl-9 h-10 text-sm"
-            value={courseCode}
-            onChange={(e) => onCourseChange(e.target.value)}
-          />
-        </div>
+      {/* Shared course code — wider */}
+      <div className="relative">
+        <Hash className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Course code — optional (e.g. MATH 192)"
+          className="pl-9 h-10 text-sm w-full"
+          value={courseCode}
+          onChange={(e) => onCourseChange(e.target.value)}
+        />
       </div>
 
       {/* Two professor rows + swap */}
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-3 sm:gap-2 items-start">
         {/* Prof A */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-blue-50 text-blue-700 border-blue-200">
-              Professor A
-            </span>
-          </div>
-          <div className="relative">
-            <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input type="text" placeholder="Professor name" className="pl-9 h-11"
-              value={name1} onChange={(e) => onName1Change(e.target.value)} required />
-          </div>
+          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-blue-50 text-blue-700 border-blue-200 inline-block">
+            Professor A
+          </span>
+          <ProfessorAutocomplete
+            value={name1}
+            onChange={onName1Change}
+            onSelect={onSelectProf1}
+            placeholder="Professor name"
+            required
+          />
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input type="text" placeholder="University" className="pl-9 h-11"
@@ -338,7 +472,7 @@ function CompareForm({
         </div>
 
         {/* Swap */}
-        <div className="flex sm:flex-col items-center justify-center sm:pt-8 gap-2">
+        <div className="flex sm:flex-col items-center justify-center sm:pt-10 gap-2">
           <button
             type="button"
             onClick={onSwap}
@@ -353,16 +487,16 @@ function CompareForm({
 
         {/* Prof B */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-orange-50 text-orange-700 border-orange-200">
-              Professor B
-            </span>
-          </div>
-          <div className="relative">
-            <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input type="text" placeholder="Professor name" className="pl-9 h-11"
-              value={name2} onChange={(e) => onName2Change(e.target.value)} required />
-          </div>
+          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-orange-50 text-orange-700 border-orange-200 inline-block">
+            Professor B
+          </span>
+          <ProfessorAutocomplete
+            value={name2}
+            onChange={onName2Change}
+            onSelect={onSelectProf2}
+            placeholder="Professor name"
+            required
+          />
           <div className="relative">
             <School className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input type="text" placeholder="University" className="pl-9 h-11"
@@ -454,7 +588,7 @@ export default function Home() {
         professorName: name1,
         university: uni1,
         courseCode: course1 || undefined,
-        studentProfile: profilePayload(studentProfile),
+        studentProfile: profilePayload(studentProfile) as never,
       },
     });
     updateUrl({ name: name1, uni: uni1, course: course1 || undefined });
@@ -463,7 +597,7 @@ export default function Home() {
   const handleCompareBoth = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cmpName1.trim() || !cmpUni1.trim() || !cmpName2.trim() || !cmpUni2.trim()) return;
-    const profile = profilePayload(studentProfile);
+    const profile = profilePayload(studentProfile) as never;
     summarize1.mutate({ data: { professorName: cmpName1, university: cmpUni1, courseCode: sharedCourse || undefined, studentProfile: profile } });
     summarize2.mutate({ data: { professorName: cmpName2, university: cmpUni2, courseCode: sharedCourse || undefined, studentProfile: profile } });
     setComparedBoth(true);
@@ -493,7 +627,7 @@ export default function Home() {
   const triggerSingleSearch = (name: string, uni: string) => {
     setName1(name); setUni1(uni); setCourse1("");
     setSearched1(true);
-    summarize1.mutate({ data: { professorName: name, university: uni, studentProfile: profilePayload(studentProfile) } });
+    summarize1.mutate({ data: { professorName: name, university: uni, studentProfile: profilePayload(studentProfile) as never } });
     updateUrl({ name, uni });
   };
 
@@ -570,6 +704,8 @@ export default function Home() {
                 onName1Change={setCmpName1} onUni1Change={setCmpUni1}
                 onName2Change={setCmpName2} onUni2Change={setCmpUni2}
                 onCourseChange={setSharedCourse}
+                onSelectProf1={(name, school) => { setCmpName1(name); if (!cmpUni1) setCmpUni1(school); }}
+                onSelectProf2={(name, school) => { setCmpName2(name); if (!cmpUni2) setCmpUni2(school); }}
                 onSwap={handleSwap}
                 onSubmit={handleCompareBoth}
                 isPending={eitherPending}
@@ -640,7 +776,7 @@ export default function Home() {
                     prof1={summarize1.data!}
                     prof2={summarize2.data!}
                     courseCode={sharedCourse || undefined}
-                    studentProfile={profilePayload(studentProfile)}
+                    studentProfile={profilePayload(studentProfile) as never}
                   />
                 )}
               </div>
@@ -663,6 +799,7 @@ export default function Home() {
               <SingleSearchRow
                 professorName={name1} university={uni1} courseCode={course1}
                 onProfessorChange={setName1} onUniversityChange={setUni1} onCourseCodeChange={setCourse1}
+                onSelectSuggestion={(name, school) => { setName1(name); if (!uni1) setUni1(school); }}
                 onSubmit={handleSingleSearch} isPending={summarize1.isPending}
               />
               <StudentProfilePanel profile={studentProfile} onChange={setStudentProfile} />
@@ -703,7 +840,7 @@ export default function Home() {
                         <StudyPlanSection
                           summary={summarize1.data}
                           courseCode={course1 || undefined}
-                          studentProfile={profilePayload(studentProfile)}
+                          studentProfile={profilePayload(studentProfile) as never}
                         />
                       </>
                 )}

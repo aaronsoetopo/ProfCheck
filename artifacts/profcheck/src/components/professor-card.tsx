@@ -78,6 +78,12 @@ const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; classes: string }>
   "Depends on your goals": { icon: <Minus className="w-4 h-4" />, classes: "bg-amber-100 text-amber-800 border-amber-300" },
 };
 
+const QUOTE_ACCENTS = [
+  { border: "border-l-blue-300", icon: "text-blue-400", bg: "" },
+  { border: "border-l-emerald-300", icon: "text-emerald-400", bg: "" },
+  { border: "border-l-violet-300", icon: "text-violet-400", bg: "" },
+];
+
 interface ProfessorCardProps {
   data: ProfessorSummary & {
     professorName?: string;
@@ -97,11 +103,6 @@ interface ProfessorCardProps {
 }
 
 export default function ProfessorCard({ data }: ProfessorCardProps) {
-  const hasCourseData = !!(
-    data.courseSpecificRating != null ||
-    (data.courseSpecificTips && data.courseSpecificTips.length > 0) ||
-    data.shouldTakeCourse
-  );
   const verdictCfg = data.shouldTakeCourse
     ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
     : null;
@@ -133,7 +134,7 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
         </div>
       )}
 
-      {/* Score + Metrics row */}
+      {/* Score + Metrics row — single rating shown here only */}
       <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8 bg-card border rounded-2xl p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col items-center gap-1 sm:gap-2 shrink-0">
           <ScoreDial score={data.overallScore} />
@@ -156,13 +157,6 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
               label="Total Reviews"
               value={data.numRatings != null ? data.numRatings.toString() : `${data.tags.length} tags`}
             />
-            {data.courseSpecificRating != null && (
-              <MetricPill
-                label="Course Rating"
-                value={`${data.courseSpecificRating.toFixed(1)}/5`}
-                color="purple"
-              />
-            )}
           </div>
 
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
@@ -224,17 +218,17 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
         </div>
       )}
 
-      {/* Pros & Cons */}
+      {/* Pros & Cons — factual bullet points from RMP/Reddit data */}
       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-green-50 border border-green-100 rounded-2xl p-4 sm:p-5">
           <h3 className="font-semibold text-green-800 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
             The Good
           </h3>
-          <ul className="space-y-2 sm:space-y-3">
+          <ul className="space-y-2.5">
             {data.pros.map((pro, i) => (
-              <li key={i} className="flex gap-2 sm:gap-3 items-start">
-                <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-green-500 shrink-0 mt-0.5" />
-                <span className="text-green-900/80 text-xs sm:text-sm leading-relaxed">{pro}</span>
+              <li key={i} className="flex gap-2.5 items-start">
+                <CheckCircle className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                <span className="text-green-900/85 text-sm leading-snug">{pro}</span>
               </li>
             ))}
           </ul>
@@ -243,11 +237,11 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
           <h3 className="font-semibold text-red-800 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
             Watch Out For
           </h3>
-          <ul className="space-y-2 sm:space-y-3">
+          <ul className="space-y-2.5">
             {data.cons.map((con, i) => (
-              <li key={i} className="flex gap-2 sm:gap-3 items-start">
-                <XCircle className="w-4 h-4 sm:w-5 sm:h-5 text-red-500 shrink-0 mt-0.5" />
-                <span className="text-red-900/80 text-xs sm:text-sm leading-relaxed">{con}</span>
+              <li key={i} className="flex gap-2.5 items-start">
+                <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <span className="text-red-900/85 text-sm leading-snug">{con}</span>
               </li>
             ))}
           </ul>
@@ -265,31 +259,35 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
         <p className="text-amber-950/80 text-sm leading-relaxed">{data.studyStrategy}</p>
       </div>
 
-      {/* Quote cards */}
+      {/* Student Voices — clean, readable quote cards */}
       <div>
         <div className="flex items-center gap-2 mb-3 sm:mb-4">
           <Quote className="w-4 h-4 sm:w-5 sm:h-5 text-primary/40" />
           <h3 className="font-serif text-lg sm:text-xl font-bold text-foreground">Student Voices</h3>
         </div>
         <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
-          {data.topQuotes.map((quote, i) => (
-            <div
-              key={i}
-              className="relative rounded-2xl p-4 sm:p-5 bg-card border border-border shadow-sm overflow-hidden"
-              style={{
-                backgroundImage: "repeating-linear-gradient(transparent, transparent 27px, #e8e8e8 27px, #e8e8e8 28px)",
-                backgroundPositionY: "36px",
-              }}
-            >
-              <div className="absolute left-10 top-0 bottom-0 w-px bg-red-200" />
-              <Quote className="w-6 h-6 sm:w-8 sm:h-8 text-primary/10 absolute top-3 right-3" />
-              <p className="relative text-xs sm:text-sm leading-7 text-foreground/75 italic pl-4 font-medium">
-                "{quote}"
-              </p>
-              <div className="absolute left-4 top-5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-muted border border-border" />
-              <div className="absolute left-4 top-14 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-muted border border-border" />
-            </div>
-          ))}
+          {data.topQuotes.map((quote, i) => {
+            const accent = QUOTE_ACCENTS[i % QUOTE_ACCENTS.length];
+            return (
+              <div
+                key={i}
+                className={`rounded-2xl bg-card border border-border border-l-4 ${accent.border} p-4 sm:p-5 shadow-sm flex flex-col gap-3`}
+              >
+                <Quote className={`w-5 h-5 ${accent.icon} shrink-0 opacity-70`} />
+                <p className="text-sm sm:text-[15px] leading-relaxed text-foreground/80 flex-1">
+                  {quote}
+                </p>
+                <div className="flex items-center gap-1 mt-auto">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <svg key={star} className={`w-3 h-3 ${star <= 4 ? "text-amber-400" : "text-slate-200"} fill-current`} viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                  <span className="text-[10px] text-muted-foreground ml-1 uppercase tracking-wide font-medium">Student review</span>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
