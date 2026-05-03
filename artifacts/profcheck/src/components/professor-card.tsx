@@ -11,9 +11,15 @@ const TRACK_LEN = CIRCUMFERENCE * TRACK_RATIO;
 const GAP_LEN = CIRCUMFERENCE - TRACK_LEN;
 
 function scoreColor(score: number): string {
-  if (score >= 4) return "#22c55e";
-  if (score >= 3) return "#f59e0b";
-  return "#ef4444";
+  if (score >= 4) return "#00D4AA";
+  if (score >= 3) return "#F59E0B";
+  return "#FF6B6B";
+}
+
+function scoreTopBorder(score: number): string {
+  if (score >= 4) return "border-t-emerald-500";
+  if (score >= 3) return "border-t-amber-500";
+  return "border-t-red-500";
 }
 
 function ScoreDial({ score }: { score: number }) {
@@ -31,17 +37,17 @@ function ScoreDial({ score }: { score: number }) {
   return (
     <div className="relative flex items-center justify-center w-[120px] h-[120px] sm:w-[160px] sm:h-[160px]">
       <svg viewBox="0 0 200 200" width="100%" height="100%">
-        <circle cx={CX} cy={CY} r={R} fill="none" stroke="#e2e8f0" strokeWidth={14}
+        <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={14}
           strokeDasharray={`${TRACK_LEN} ${GAP_LEN}`} strokeLinecap="round"
           transform={`rotate(-225, ${CX}, ${CY})`} />
         <circle cx={CX} cy={CY} r={R} fill="none" stroke={color} strokeWidth={14}
           strokeDasharray={`${TRACK_LEN} ${GAP_LEN}`}
           strokeDashoffset={animated ? targetOffset : TRACK_LEN}
           strokeLinecap="round" transform={`rotate(-225, ${CX}, ${CY})`}
-          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)" }} />
+          style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)", filter: `drop-shadow(0 0 8px ${color}88)` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-serif font-bold leading-none text-[28px] sm:text-[38px]" style={{ color }}>
+        <span className="font-bold leading-none text-[28px] sm:text-[38px]" style={{ color }}>
           {score.toFixed(1)}
         </span>
         <span className="text-[10px] sm:text-xs font-medium text-muted-foreground mt-0.5">out of 5</span>
@@ -56,11 +62,11 @@ function MetricPill({ label, value, color = "default" }: {
   color?: "default" | "amber" | "blue" | "green" | "purple";
 }) {
   const colorMap = {
-    default: "bg-slate-100 text-slate-800",
-    amber: "bg-amber-50 text-amber-800 border border-amber-200",
-    blue: "bg-blue-50 text-blue-800 border border-blue-200",
-    green: "bg-green-50 text-green-800 border border-green-200",
-    purple: "bg-purple-50 text-purple-800 border border-purple-200",
+    default: "bg-white/5 text-foreground border border-white/10",
+    amber: "bg-amber-500/15 text-amber-300 border border-amber-500/30",
+    blue: "bg-blue-500/15 text-blue-300 border border-blue-500/30",
+    green: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
+    purple: "bg-violet-500/15 text-violet-300 border border-violet-500/30",
   };
   return (
     <div className={`flex flex-col items-center px-3 sm:px-5 py-2 sm:py-3 rounded-2xl ${colorMap[color]}`}>
@@ -71,17 +77,17 @@ function MetricPill({ label, value, color = "default" }: {
 }
 
 const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; classes: string }> = {
-  "Highly Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-green-100 text-green-800 border-green-300" },
-  "Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  "Neutral": { icon: <Minus className="w-4 h-4" />, classes: "bg-slate-100 text-slate-700 border-slate-300" },
-  "Avoid": { icon: <ThumbsDown className="w-4 h-4" />, classes: "bg-red-100 text-red-800 border-red-300" },
-  "Depends on your goals": { icon: <Minus className="w-4 h-4" />, classes: "bg-amber-100 text-amber-800 border-amber-300" },
+  "Highly Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+  "Recommended":        { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+  "Neutral":            { icon: <Minus className="w-4 h-4" />,    classes: "bg-white/10 text-foreground/70 border-white/20" },
+  "Avoid":              { icon: <ThumbsDown className="w-4 h-4" />, classes: "bg-red-500/20 text-red-300 border-red-500/40" },
+  "Depends on your goals": { icon: <Minus className="w-4 h-4" />, classes: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
 };
 
 const QUOTE_ACCENTS = [
-  { border: "border-l-blue-300", icon: "text-blue-400", bg: "" },
-  { border: "border-l-emerald-300", icon: "text-emerald-400", bg: "" },
-  { border: "border-l-violet-300", icon: "text-violet-400", bg: "" },
+  { border: "border-l-violet-500", icon: "text-violet-400" },
+  { border: "border-l-teal-500",   icon: "text-teal-400" },
+  { border: "border-l-blue-500",   icon: "text-blue-400" },
 ];
 
 interface ProfessorCardProps {
@@ -107,16 +113,19 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
     ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
     : null;
 
+  const topBorder = scoreTopBorder(data.overallScore);
+
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto">
       {/* Personalized advice */}
       {data.personalizedAdvice && (
-        <div className="rounded-2xl border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-purple-50 p-4 sm:p-5 shadow-sm">
+        <div className="rounded-2xl border border-violet-500/30 bg-violet-500/10 p-4 sm:p-5"
+          style={{ boxShadow: "0 0 24px rgba(108,99,255,0.12)" }}>
           <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
-            <span className="text-xs font-bold uppercase tracking-widest text-violet-700">✦ Personalized for you</span>
+            <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-widest text-violet-400">✦ Personalized for you</span>
           </div>
-          <p className="text-sm text-violet-900/85 leading-relaxed">{data.personalizedAdvice}</p>
+          <p className="text-sm text-violet-200/85 leading-relaxed">{data.personalizedAdvice}</p>
         </div>
       )}
 
@@ -124,7 +133,7 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
       {(data.professorName || data.university) && (
         <div className="text-center pb-1 sm:pb-2">
           {data.professorName && (
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-foreground leading-tight">
+            <h2 className="font-bold text-2xl sm:text-3xl text-foreground leading-tight">
               {data.professorName}
             </h2>
           )}
@@ -134,8 +143,9 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
         </div>
       )}
 
-      {/* Score + Metrics row — single rating shown here only */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8 bg-card border rounded-2xl p-4 sm:p-6 shadow-sm">
+      {/* Score + Metrics row */}
+      <div className={`flex flex-col sm:flex-row items-center gap-4 sm:gap-8 bg-card border border-t-4 ${topBorder} border-border rounded-2xl p-4 sm:p-6`}
+        style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.35)" }}>
         <div className="flex flex-col items-center gap-1 sm:gap-2 shrink-0">
           <ScoreDial score={data.overallScore} />
           <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -161,7 +171,7 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {data.tags.map((tag: string, i: number) => (
-              <span key={i} className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-secondary/15 text-secondary-foreground border border-secondary/30">
+              <span key={i} className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-white/5 text-foreground/70 border border-white/10">
                 {tag}
               </span>
             ))}
@@ -171,27 +181,27 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
       {/* shouldTakeCourse verdict card */}
       {data.shouldTakeCourse && verdictCfg && (
-        <div className="rounded-2xl border-2 bg-card p-4 sm:p-5 space-y-4 shadow-sm" style={{ borderColor: "currentColor" }}>
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
           <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-semibold text-sm ${verdictCfg.classes}`}>
             {verdictCfg.icon}
             {data.shouldTakeCourse.verdict}
           </div>
 
-          <p className="text-foreground/80 text-sm leading-relaxed">{data.shouldTakeCourse.reason}</p>
+          <p className="text-foreground/75 text-sm leading-relaxed">{data.shouldTakeCourse.reason}</p>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="flex gap-2.5 items-start">
-              <Target className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
+              <Target className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-0.5">Best For</p>
-                <p className="text-sm text-foreground/80">{data.shouldTakeCourse.bestFor}</p>
+                <p className="text-sm text-foreground/75">{data.shouldTakeCourse.bestFor}</p>
               </div>
             </div>
             <div className="flex gap-2.5 items-start">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-0.5">Watch Out</p>
-                <p className="text-sm text-foreground/80">{data.shouldTakeCourse.watchOut}</p>
+                <p className="text-sm text-foreground/75">{data.shouldTakeCourse.watchOut}</p>
               </div>
             </div>
           </div>
@@ -200,48 +210,48 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
 
       {/* Course-specific tips */}
       {data.courseSpecificTips && data.courseSpecificTips.length > 0 && (
-        <div className="rounded-2xl border border-purple-200 bg-purple-50 p-4 sm:p-5">
+        <div className="rounded-2xl border border-violet-500/30 bg-violet-500/10 p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-3">
-            <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 shrink-0" />
-            <h3 className="font-semibold text-purple-900 text-xs sm:text-sm uppercase tracking-wider">
+            <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-violet-400 shrink-0" />
+            <h3 className="font-semibold text-violet-300 text-xs sm:text-sm uppercase tracking-wider">
               Course-Specific Tips
             </h3>
           </div>
           <ul className="space-y-2 sm:space-y-3">
             {data.courseSpecificTips.map((tip, i) => (
               <li key={i} className="flex gap-2 sm:gap-3 items-start">
-                <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-purple-500 shrink-0 mt-0.5" />
-                <span className="text-purple-900/80 text-xs sm:text-sm leading-relaxed">{tip}</span>
+                <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-violet-400 shrink-0 mt-0.5" />
+                <span className="text-violet-200/80 text-xs sm:text-sm leading-relaxed">{tip}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {/* Pros & Cons — factual bullet points from RMP/Reddit data */}
+      {/* Pros & Cons */}
       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
-        <div className="bg-green-50 border border-green-100 rounded-2xl p-4 sm:p-5">
-          <h3 className="font-semibold text-green-800 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
+        <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-4 sm:p-5">
+          <h3 className="font-semibold text-emerald-400 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
             The Good
           </h3>
           <ul className="space-y-2.5">
             {data.pros.map((pro, i) => (
               <li key={i} className="flex gap-2.5 items-start">
-                <CheckCircle className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                <span className="text-green-900/85 text-sm leading-snug">{pro}</span>
+                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span className="text-emerald-200/85 text-sm leading-snug">{pro}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="bg-red-50 border border-red-100 rounded-2xl p-4 sm:p-5">
-          <h3 className="font-semibold text-red-800 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
+        <div className="bg-red-500/10 border border-red-500/25 rounded-2xl p-4 sm:p-5">
+          <h3 className="font-semibold text-red-400 text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
             Watch Out For
           </h3>
           <ul className="space-y-2.5">
             {data.cons.map((con, i) => (
               <li key={i} className="flex gap-2.5 items-start">
-                <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                <span className="text-red-900/85 text-sm leading-snug">{con}</span>
+                <XCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span className="text-red-200/85 text-sm leading-snug">{con}</span>
               </li>
             ))}
           </ul>
@@ -249,21 +259,21 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
       </div>
 
       {/* Study Strategy */}
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-6">
+      <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-2 sm:mb-3">
-          <Lightbulb className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 shrink-0" />
-          <h3 className="font-semibold text-amber-900 text-xs sm:text-sm uppercase tracking-wider">
+          <Lightbulb className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
+          <h3 className="font-semibold text-amber-400 text-xs sm:text-sm uppercase tracking-wider">
             How to Succeed
           </h3>
         </div>
-        <p className="text-amber-950/80 text-sm leading-relaxed">{data.studyStrategy}</p>
+        <p className="text-amber-200/80 text-sm leading-relaxed">{data.studyStrategy}</p>
       </div>
 
-      {/* Student Voices — clean, readable quote cards */}
+      {/* Student Voices */}
       <div>
         <div className="flex items-center gap-2 mb-3 sm:mb-4">
-          <Quote className="w-4 h-4 sm:w-5 sm:h-5 text-primary/40" />
-          <h3 className="font-serif text-lg sm:text-xl font-bold text-foreground">Student Voices</h3>
+          <Quote className="w-4 h-4 sm:w-5 sm:h-5 text-primary/50" />
+          <h3 className="font-bold text-lg sm:text-xl text-foreground">Student Voices</h3>
         </div>
         <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
           {data.topQuotes.map((quote, i) => {
@@ -271,15 +281,16 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
             return (
               <div
                 key={i}
-                className={`rounded-2xl bg-card border border-border border-l-4 ${accent.border} p-4 sm:p-5 shadow-sm flex flex-col gap-3`}
+                className={`rounded-2xl bg-card border border-border border-l-4 ${accent.border} p-4 sm:p-5 flex flex-col gap-3`}
+                style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.3)" }}
               >
                 <Quote className={`w-5 h-5 ${accent.icon} shrink-0 opacity-70`} />
-                <p className="text-sm sm:text-[15px] leading-relaxed text-foreground/80 flex-1">
+                <p className="text-sm sm:text-[15px] leading-relaxed text-foreground/75 flex-1">
                   {quote}
                 </p>
                 <div className="flex items-center gap-1 mt-auto">
                   {[1, 2, 3, 4, 5].map((star) => (
-                    <svg key={star} className={`w-3 h-3 ${star <= 4 ? "text-amber-400" : "text-slate-200"} fill-current`} viewBox="0 0 20 20">
+                    <svg key={star} className={`w-3 h-3 ${star <= 4 ? "text-amber-400" : "text-white/10"} fill-current`} viewBox="0 0 20 20">
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                     </svg>
                   ))}

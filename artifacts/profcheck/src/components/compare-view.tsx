@@ -54,7 +54,7 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
   return (
     <div className="flex items-center gap-2 sm:gap-3 py-2.5 sm:py-3 border-b border-border/60 last:border-0">
       <div className="w-12 sm:w-20 text-right shrink-0">
-        <span className={`text-base sm:text-lg font-bold tabular-nums ${aWins ? "text-green-600" : "text-foreground/60"}`}>
+        <span className={`text-base sm:text-lg font-bold tabular-nums ${aWins ? "text-emerald-400" : "text-foreground/40"}`}>
           {fmt(a)}
         </span>
       </div>
@@ -65,11 +65,11 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
         {tie
           ? <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />
           : aWins
-            ? <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />
-            : <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />}
+            ? <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
+            : <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />}
       </div>
       <div className="w-12 sm:w-20 text-left shrink-0">
-        <span className={`text-base sm:text-lg font-bold tabular-nums ${bWins ? "text-green-600" : "text-foreground/60"}`}>
+        <span className={`text-base sm:text-lg font-bold tabular-nums ${bWins ? "text-emerald-400" : "text-foreground/40"}`}>
           {fmt(b)}
         </span>
       </div>
@@ -78,9 +78,9 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
 }
 
 const CONFIDENCE_STYLES: Record<string, string> = {
-  "Strong":      "bg-green-100 text-green-800 border-green-300",
-  "Moderate":    "bg-yellow-100 text-yellow-800 border-yellow-300",
-  "Slight edge": "bg-slate-100 text-slate-700 border-slate-300",
+  "Strong":      "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+  "Moderate":    "bg-amber-500/20 text-amber-300 border-amber-500/40",
+  "Slight edge": "bg-white/10 text-foreground/70 border-white/20",
 };
 
 function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; name1: string; name2: string }) {
@@ -88,16 +88,18 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
   const confStyle = CONFIDENCE_STYLES[data.confidence] ?? CONFIDENCE_STYLES["Moderate"];
 
   return (
-    <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-slate-50 to-slate-100/60 shadow-md overflow-hidden">
+    <div className="rounded-2xl border border-violet-500/30 overflow-hidden"
+      style={{ background: "linear-gradient(135deg, #1A1A2E 0%, #16162A 100%)", boxShadow: "0 0 40px rgba(108,99,255,0.15)" }}>
       {/* Winner banner */}
-      <div className="bg-primary px-5 sm:px-8 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+      <div className="px-5 sm:px-8 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6"
+        style={{ background: "linear-gradient(90deg, rgba(108,99,255,0.35) 0%, rgba(108,99,255,0.15) 100%)", borderBottom: "1px solid rgba(108,99,255,0.25)" }}>
         <div className="flex items-center gap-3 shrink-0">
-          <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-amber-300 shrink-0" />
+          <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-amber-400 shrink-0" style={{ filter: "drop-shadow(0 0 8px rgba(251,191,36,0.6))" }} />
           <div>
-            <p className="text-primary-foreground/70 text-[10px] sm:text-xs uppercase tracking-widest font-semibold">
+            <p className="text-foreground/50 text-[10px] sm:text-xs uppercase tracking-widest font-semibold">
               Recommended
             </p>
-            <h3 className="font-serif font-bold text-2xl sm:text-3xl text-primary-foreground leading-tight">
+            <h3 className="font-bold text-2xl sm:text-3xl text-foreground leading-tight">
               {data.winner}
             </h3>
           </div>
@@ -112,7 +114,7 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
 
       <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
         {/* Headline */}
-        <p className="font-serif text-base sm:text-lg font-semibold text-foreground leading-snug border-l-4 border-primary/40 pl-3 sm:pl-4">
+        <p className="font-semibold text-base sm:text-lg text-foreground leading-snug border-l-4 border-violet-500/60 pl-3 sm:pl-4">
           {data.headline}
         </p>
 
@@ -124,8 +126,8 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
           <ul className="space-y-2">
             {data.reasons.map((reason, i) => (
               <li key={i} className="flex gap-2.5 items-start">
-                <ChevronRight className="w-4 h-4 text-primary/60 shrink-0 mt-0.5" />
-                <span className="text-sm text-foreground/80 leading-relaxed">{reason}</span>
+                <ChevronRight className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                <span className="text-sm text-foreground/75 leading-relaxed">{reason}</span>
               </li>
             ))}
           </ul>
@@ -134,37 +136,37 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
         {/* Secondary details grid */}
         <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
           {/* When to pick the loser */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-700">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-400">
                 When to pick {loserName.split(" ").at(-1)} instead
               </p>
             </div>
-            <p className="text-xs sm:text-sm text-amber-900/80 leading-relaxed">{data.whenToPickLoser}</p>
+            <p className="text-xs sm:text-sm text-amber-200/75 leading-relaxed">{data.whenToPickLoser}</p>
           </div>
 
           {/* For STEM students */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-4">
+          <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 p-3 sm:p-4">
             <div className="flex items-center gap-2 mb-2">
-              <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 shrink-0" />
-              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-blue-700">
+              <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-blue-400">
                 STEM / Engineers
               </p>
             </div>
-            <p className="text-xs sm:text-sm text-blue-900/80 leading-relaxed">{data.forEngineers}</p>
+            <p className="text-xs sm:text-sm text-blue-200/75 leading-relaxed">{data.forEngineers}</p>
           </div>
         </div>
 
         {/* Final verdict */}
-        <div className="rounded-xl bg-card border border-border p-3 sm:p-4">
+        <div className="rounded-xl bg-white/5 border border-white/10 p-3 sm:p-4">
           <div className="flex items-center gap-2 mb-2">
             <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground shrink-0" />
             <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground">
               The Bottom Line
             </p>
           </div>
-          <p className="text-sm text-foreground/80 leading-relaxed">{data.finalVerdict}</p>
+          <p className="text-sm text-foreground/75 leading-relaxed">{data.finalVerdict}</p>
         </div>
       </div>
     </div>
@@ -175,7 +177,6 @@ export default function CompareView({ prof1, prof2, courseCode, studentProfile }
   const verdict = useGetCompareVerdict();
 
   useEffect(() => {
-    // 2s delay to let the summarize calls clear the rate-limit window first
     const timer = setTimeout(() => {
       verdict.mutate({ data: { prof1, prof2, courseCode, studentProfile: studentProfile ?? undefined } });
     }, 2000);
@@ -196,16 +197,17 @@ export default function CompareView({ prof1, prof2, courseCode, studentProfile }
   return (
     <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
       {/* Quick-glance metric bar */}
-      <div className="rounded-2xl border bg-card shadow-sm p-4 sm:p-5">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5" style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.35)" }}>
         <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
-          <h2 className="font-serif text-base sm:text-xl font-bold text-foreground truncate max-w-[38%]">
+          <h2 className="font-bold text-base sm:text-xl text-foreground truncate max-w-[38%]">
             {name1}
           </h2>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0 px-1">
-            <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />
-            <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest text-muted-foreground">vs</span>
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground bg-white/5 border border-white/10 px-2 py-0.5 rounded-full">
+              vs
+            </span>
           </div>
-          <h2 className="font-serif text-base sm:text-xl font-bold text-foreground truncate max-w-[38%] text-right">
+          <h2 className="font-bold text-base sm:text-xl text-foreground truncate max-w-[38%] text-right">
             {name2}
           </h2>
         </div>
@@ -222,7 +224,7 @@ export default function CompareView({ prof1, prof2, courseCode, studentProfile }
         </div>
       </div>
 
-      {/* Professor cards — keyed to name so React never reuses stale state */}
+      {/* Professor cards */}
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-6">
           <ProfessorCard key={name1} data={prof1} />
@@ -236,14 +238,14 @@ export default function CompareView({ prof1, prof2, courseCode, studentProfile }
 
       {/* Rich AI verdict */}
       {verdict.isPending && (
-        <div className="rounded-2xl border bg-card p-6 sm:p-8 flex items-center justify-center gap-3 text-muted-foreground">
-          <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+        <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 flex items-center justify-center gap-3 text-muted-foreground">
+          <Loader2 className="w-5 h-5 animate-spin shrink-0 text-primary" />
           <span className="text-sm font-medium">Consulting the AI advisor…</span>
         </div>
       )}
 
       {verdict.isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 flex items-center gap-3 text-destructive">
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-5 flex items-center gap-3 text-destructive">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span className="text-sm">Couldn't generate a verdict. Try refreshing.</span>
         </div>

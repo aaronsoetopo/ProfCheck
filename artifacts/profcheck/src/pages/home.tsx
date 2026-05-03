@@ -75,17 +75,17 @@ function StudentProfilePanel({
     (profile.goals ?? []).length > 0 || (profile.learningStyle ?? []).length > 0 || profile.concern || profile.major;
 
   return (
-    <div className="rounded-xl border border-border bg-card/50 overflow-hidden">
+    <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+        className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/5 transition-colors"
       >
         <div className="flex items-center gap-2">
-          <SlidersHorizontal className="w-4 h-4 text-violet-600 shrink-0" />
+          <SlidersHorizontal className="w-4 h-4 text-violet-400 shrink-0" />
           <span className="text-sm font-medium text-foreground">Personalize my results</span>
           {hasAnyValue && (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold uppercase tracking-wide">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[10px] font-bold uppercase tracking-wide border border-violet-500/30">
               ✦ Active
             </span>
           )}
@@ -97,7 +97,7 @@ function StudentProfilePanel({
 
       {open && (
         <div className="border-t border-border/60 px-4 pb-5 pt-4 space-y-5">
-          {/* 1 · Student Type — multiple select */}
+          {/* 1 · Student Type */}
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2.5">
               1 · Student Type — pick all that apply
@@ -115,9 +115,9 @@ function StudentProfilePanel({
                         : profile.goals.filter((g) => g !== goal);
                       onChange({ ...profile, goals: next });
                     }}
-                    className="accent-violet-600 w-4 h-4 shrink-0"
+                    className="accent-violet-500 w-4 h-4 shrink-0"
                   />
-                  <span className="text-sm text-foreground/75 group-hover:text-foreground transition-colors leading-snug">
+                  <span className="text-sm text-foreground/60 group-hover:text-foreground transition-colors leading-snug">
                     {goal}
                   </span>
                 </label>
@@ -143,9 +143,9 @@ function StudentProfilePanel({
                         : profile.learningStyle.filter((s) => s !== style);
                       onChange({ ...profile, learningStyle: next });
                     }}
-                    className="accent-violet-600 w-4 h-4 shrink-0"
+                    className="accent-violet-500 w-4 h-4 shrink-0"
                   />
-                  <span className="text-sm text-foreground/75 group-hover:text-foreground transition-colors leading-snug">
+                  <span className="text-sm text-foreground/60 group-hover:text-foreground transition-colors leading-snug">
                     {style}
                   </span>
                 </label>
@@ -247,7 +247,6 @@ function ProfessorAutocomplete({
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, []);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -279,7 +278,8 @@ function ProfessorAutocomplete({
       )}
 
       {open && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden"
+          style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
           {suggestions.map((s, i) => (
             <button
               key={i}
@@ -289,7 +289,7 @@ function ProfessorAutocomplete({
                 setOpen(false);
                 setSuggestions([]);
               }}
-              className="w-full text-left px-4 py-2.5 hover:bg-muted transition-colors flex items-center justify-between gap-3 border-b border-border/40 last:border-0"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/5 transition-colors flex items-center justify-between gap-3 border-b border-border/40 last:border-0"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
@@ -298,7 +298,7 @@ function ProfessorAutocomplete({
               {s.rating > 0 && (
                 <div className="flex items-center gap-1 shrink-0">
                   <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                  <span className="text-xs font-bold text-foreground/70">{s.rating.toFixed(1)}</span>
+                  <span className="text-xs font-bold text-foreground/60">{s.rating.toFixed(1)}</span>
                 </div>
               )}
             </button>
@@ -395,7 +395,8 @@ function SingleSearchRow({
           <Input type="text" placeholder="University (e.g. MIT, Stanford)" className="pl-10 h-11 text-sm"
             value={university} onChange={(e) => onUniversityChange(e.target.value)} required />
         </div>
-        <Button type="submit" className="h-11 px-6 text-base" disabled={isPending}>
+        <Button type="submit" className="h-11 px-6 text-base font-semibold" disabled={isPending}
+          style={{ background: "linear-gradient(135deg, #6C63FF, #8B5CF6)", boxShadow: isPending ? "none" : "0 0 20px rgba(108,99,255,0.4)" }}>
           {isPending
             ? <Loader2 className="w-5 h-5 animate-spin" />
             : <> Search <ArrowRight className="ml-2 w-4 h-4" /> </>}
@@ -406,7 +407,7 @@ function SingleSearchRow({
         <Input
           type="text"
           placeholder="Course code — optional (e.g. MATH 192)"
-          className="pl-9 h-10 text-sm text-muted-foreground placeholder:text-muted-foreground/60"
+          className="pl-9 h-10 text-sm placeholder:text-muted-foreground/60"
           value={courseCode}
           onChange={(e) => onCourseCodeChange(e.target.value)}
         />
@@ -438,7 +439,7 @@ function CompareForm({
 }: CompareFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      {/* Shared course code — wider */}
+      {/* Shared course code */}
       <div className="relative">
         <Hash className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
         <Input
@@ -454,7 +455,7 @@ function CompareForm({
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-3 sm:gap-2 items-start">
         {/* Prof A */}
         <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-blue-50 text-blue-700 border-blue-200 inline-block">
+          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-violet-500/15 text-violet-300 border-violet-500/35 inline-block">
             Professor A
           </span>
           <ProfessorAutocomplete
@@ -477,7 +478,7 @@ function CompareForm({
             type="button"
             onClick={onSwap}
             title="Swap professors"
-            className="p-2 rounded-full border border-border bg-card hover:bg-muted transition-colors shrink-0"
+            className="p-2 rounded-full border border-border bg-card hover:bg-white/10 transition-colors shrink-0"
           >
             <ArrowLeftRight className="w-4 h-4 text-muted-foreground" />
           </button>
@@ -487,7 +488,7 @@ function CompareForm({
 
         {/* Prof B */}
         <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-orange-50 text-orange-700 border-orange-200 inline-block">
+          <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border bg-teal-500/15 text-teal-300 border-teal-500/35 inline-block">
             Professor B
           </span>
           <ProfessorAutocomplete
@@ -505,9 +506,10 @@ function CompareForm({
         </div>
       </div>
 
-      {/* Single Compare Both button */}
+      {/* Compare Both button */}
       <div className="pt-1">
-        <Button type="submit" className="w-full sm:w-auto h-12 px-8 text-base font-semibold" disabled={isPending}>
+        <Button type="submit" className="w-full sm:w-auto h-12 px-8 text-base font-semibold" disabled={isPending}
+          style={{ background: "linear-gradient(135deg, #6C63FF, #8B5CF6)", boxShadow: isPending ? "none" : "0 0 20px rgba(108,99,255,0.4)" }}>
           {isPending ? (
             <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Comparing both professors…</>
           ) : (
@@ -527,16 +529,13 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
 
-  // Student profile — shared between single & compare mode
   const [studentProfile, setStudentProfile] = useState<StudentProfile>(EMPTY_PROFILE);
 
-  // Single-mode state
   const [name1, setName1] = useState("");
   const [uni1, setUni1] = useState("");
   const [course1, setCourse1] = useState("");
   const [searched1, setSearched1] = useState(false);
 
-  // Compare-mode state
   const [cmpName1, setCmpName1] = useState("");
   const [cmpUni1, setCmpUni1] = useState("");
   const [cmpName2, setCmpName2] = useState("");
@@ -549,7 +548,6 @@ export default function Home() {
 
   const statusIdx1 = useCyclingStatus(summarize1.isPending);
 
-  // Auto-trigger from URL params on first load
   useEffect(() => {
     const sp = new URLSearchParams(searchString);
     const n1 = sp.get("name") ?? "";
@@ -576,8 +574,6 @@ export default function Home() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // ── Handlers ──
 
   const handleSingleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -654,24 +650,30 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
+      {/* Header / Navbar */}
+      <header className="border-b border-border sticky top-0 z-40"
+        style={{ background: "rgba(15,15,19,0.85)", backdropFilter: "blur(12px)" }}>
         <div className="container mx-auto max-w-6xl px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-primary" />
-            <span className="font-serif font-bold text-xl tracking-tight">ProfCheck</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ background: "linear-gradient(135deg, #6C63FF, #00D4AA)" }}>
+              <BookOpen className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-xl tracking-tight text-foreground">ProfCheck</span>
           </div>
           <div className="flex items-center gap-2">
             {showShare && (
-              <Button variant="outline" size="sm" className="gap-1.5 px-2.5 sm:px-3" onClick={handleShare}>
+              <Button variant="outline" size="sm" className="gap-1.5 px-2.5 sm:px-3 border-border bg-transparent hover:bg-white/5" onClick={handleShare}>
                 {copied
-                  ? <><Check className="w-4 h-4 text-green-600" /><span className="hidden sm:inline">Copied!</span></>
+                  ? <><Check className="w-4 h-4 text-emerald-400" /><span className="hidden sm:inline text-emerald-400">Copied!</span></>
                   : <><Share2 className="w-4 h-4" /><span className="hidden sm:inline">Share</span></>}
               </Button>
             )}
             <Button
               variant={compareMode ? "default" : "outline"}
               size="sm"
-              className={`gap-1.5 px-2.5 sm:px-3 transition-all ${compareMode ? "bg-primary text-primary-foreground" : ""}`}
+              className={`gap-1.5 px-2.5 sm:px-3 transition-all border-border ${compareMode ? "" : "bg-transparent hover:bg-white/5"}`}
+              style={compareMode ? { background: "linear-gradient(135deg, #6C63FF, #8B5CF6)", border: "none" } : {}}
               onClick={handleToggleCompare}
             >
               <Scale className="w-4 h-4" />
@@ -688,7 +690,7 @@ export default function Home() {
         {compareMode ? (
           <div className="space-y-8">
             <div className="text-center">
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-foreground mb-2">
+              <h1 className="font-bold text-3xl sm:text-4xl text-foreground mb-2">
                 Compare Professors
               </h1>
               <p className="text-muted-foreground text-base">
@@ -717,7 +719,7 @@ export default function Home() {
             {comparedBoth && eitherPending && (
               <div className="space-y-4 animate-in fade-in duration-500">
                 <p className="text-center text-sm font-medium text-muted-foreground flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
                   Comparing both professors at once…
                 </p>
                 <div className="grid lg:grid-cols-2 gap-6">
@@ -735,7 +737,7 @@ export default function Home() {
                   { s: summarize2, label: "Professor B" },
                 ].map(({ s, label }) =>
                   s.isError ? (
-                    <Card key={label} className="border-destructive bg-destructive/5 max-w-2xl mx-auto">
+                    <Card key={label} className="border-destructive/40 bg-destructive/10 max-w-2xl mx-auto">
                       <CardContent className="flex items-center gap-4 py-6">
                         <AlertCircle className="w-7 h-7 text-destructive shrink-0" />
                         <div>
@@ -751,17 +753,15 @@ export default function Home() {
               </div>
             )}
 
-            {/* Results — CompareView owns all card rendering (no duplicates) */}
+            {/* Results */}
             {comparedBoth && !eitherPending && (summarize1.isSuccess || summarize2.isSuccess) && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
-                {/* No-data fallbacks */}
                 {summarize1.isSuccess && summarize1.data && isNoData(summarize1.data) && (
                   <NoDataState onSearch={triggerSingleSearch} />
                 )}
                 {summarize2.isSuccess && summarize2.data && isNoData(summarize2.data) && (
                   <NoDataState onSearch={() => {}} />
                 )}
-                {/* CompareView renders both cards + study plans + verdict — exactly once */}
                 {bothReady && (
                   <CompareView
                     prof1={summarize1.data!}
@@ -778,7 +778,13 @@ export default function Home() {
           /* ── Single mode ── */
           <div className="mx-auto max-w-2xl space-y-8">
             <div className="text-center">
-              <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-foreground">
+              <h1 className="font-bold text-3xl sm:text-4xl md:text-5xl mb-4 leading-tight"
+                style={{
+                  background: "linear-gradient(135deg, #ffffff 30%, #6C63FF 70%, #00D4AA 100%)",
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  backgroundClip: "text",
+                }}>
                 Honest intel. <br /> Better registration.
               </h1>
               <p className="text-muted-foreground mb-6 sm:mb-8 text-base sm:text-lg">
@@ -811,7 +817,7 @@ export default function Home() {
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-4 sm:space-y-6">
                 {summarize1.isPending && <ProfessorCardSkeleton />}
                 {summarize1.isError && (
-                  <Card className="border-destructive bg-destructive/5">
+                  <Card className="border-destructive/40 bg-destructive/10">
                     <CardContent className="flex items-center gap-4 py-8">
                       <AlertCircle className="w-8 h-8 text-destructive shrink-0" />
                       <div>

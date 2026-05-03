@@ -59,14 +59,14 @@ function formatPlanAsText(plan: StudyPlanResponse, profName: string, courseCode?
 
 function ListItem({ text, color }: { text: string; color: "green" | "red" | "default" }) {
   const iconMap = {
-    green: <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />,
-    red: <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />,
-    default: <BookMarked className="w-4 h-4 text-primary/50 shrink-0 mt-0.5" />,
+    green:   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />,
+    red:     <XCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />,
+    default: <BookMarked className="w-4 h-4 text-violet-400/60 shrink-0 mt-0.5" />,
   };
   const textMap = {
-    green: "text-green-900/85",
-    red: "text-red-900/85",
-    default: "text-foreground/80",
+    green:   "text-emerald-200/85",
+    red:     "text-red-200/85",
+    default: "text-foreground/75",
   };
   return (
     <li className="flex gap-2.5 items-start">
@@ -79,7 +79,7 @@ function ListItem({ text, color }: { text: string; color: "green" | "red" | "def
 function PlanContent({ plan }: { plan: StudyPlanResponse }) {
   return (
     <div className="space-y-4 sm:space-y-5 pt-4 sm:pt-5 border-t border-border/50">
-      {/* Time commitment badge */}
+      {/* Time commitment */}
       <div className="flex items-center gap-2">
         <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
         <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Time commitment:</span>
@@ -88,31 +88,31 @@ function PlanContent({ plan }: { plan: StudyPlanResponse }) {
 
       {/* Weekly plan + Exam strategy */}
       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="rounded-xl border border-border bg-white/5 p-3 sm:p-4">
           <div className="flex items-center gap-2 mb-2 sm:mb-3">
-            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary/60 shrink-0" />
+            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-violet-400/70 shrink-0" />
             <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground">
               Weekly Plan
             </h4>
           </div>
-          <p className="text-sm leading-relaxed text-foreground/80">{plan.weeklyPlan}</p>
+          <p className="text-sm leading-relaxed text-foreground/75">{plan.weeklyPlan}</p>
         </div>
 
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-4">
+        <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 p-3 sm:p-4">
           <div className="flex items-center gap-2 mb-2 sm:mb-3">
-            <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 shrink-0" />
-            <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-blue-700">
+            <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
+            <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-blue-400">
               Exam Strategy
             </h4>
           </div>
-          <p className="text-sm leading-relaxed text-blue-900/80">{plan.examStrategy}</p>
+          <p className="text-sm leading-relaxed text-blue-200/75">{plan.examStrategy}</p>
         </div>
       </div>
 
       {/* Do this / Avoid this */}
       <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-green-200 bg-green-50 p-3 sm:p-4">
-          <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-green-700 mb-2 sm:mb-3">
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 sm:p-4">
+          <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2 sm:mb-3">
             ✓ Must Do
           </h4>
           <ul className="space-y-2">
@@ -122,8 +122,8 @@ function PlanContent({ plan }: { plan: StudyPlanResponse }) {
           </ul>
         </div>
 
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 sm:p-4">
-          <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-red-700 mb-2 sm:mb-3">
+        <div className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 sm:p-4">
+          <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-red-400 mb-2 sm:mb-3">
             ✗ Avoid These
           </h4>
           <ul className="space-y-2">
@@ -135,9 +135,9 @@ function PlanContent({ plan }: { plan: StudyPlanResponse }) {
       </div>
 
       {/* Resources */}
-      <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+      <div className="rounded-xl border border-border bg-white/5 p-3 sm:p-4">
         <div className="flex items-center gap-2 mb-2 sm:mb-3">
-          <BookMarked className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary/60 shrink-0" />
+          <BookMarked className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-violet-400/70 shrink-0" />
           <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground">
             Recommended Resources
           </h4>
@@ -162,8 +162,8 @@ function PlanContent({ plan }: { plan: StudyPlanResponse }) {
             {plan.redditInsights.map((insight, i) => (
               <div
                 key={i}
-                className="pl-3 sm:pl-4 py-2 sm:py-2.5 border-l-4 rounded-r-xl bg-orange-50 text-sm text-orange-900/85 leading-relaxed"
-                style={{ borderLeftColor: "#FF4500" }}
+                className="pl-3 sm:pl-4 py-2 sm:py-2.5 border-l-4 rounded-r-xl text-sm leading-relaxed"
+                style={{ borderLeftColor: "#FF4500", background: "rgba(255,69,0,0.08)", color: "rgba(255,180,150,0.85)" }}
               >
                 {insight}
               </div>
@@ -216,8 +216,8 @@ export default function StudyPlanSection({ summary, courseCode, studentProfile }
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-      {/* Header — toggle + copy button */}
+    <div className="rounded-2xl border border-border bg-card overflow-hidden" style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.35)" }}>
+      {/* Header */}
       <div className="flex items-center gap-2 px-4 sm:px-6 py-3 sm:py-4">
         <button
           type="button"
@@ -226,7 +226,7 @@ export default function StudyPlanSection({ summary, courseCode, studentProfile }
         >
           <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
           <div className="min-w-0">
-            <span className="font-serif font-bold text-base sm:text-lg text-foreground leading-tight">
+            <span className="font-bold text-base sm:text-lg text-foreground leading-tight">
               📚 Your Study Strategy Plan
             </span>
             {!open && (
@@ -238,28 +238,26 @@ export default function StudyPlanSection({ summary, courseCode, studentProfile }
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Copy button — only when plan is ready */}
           {studyPlan.isSuccess && studyPlan.data && (
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/60 hover:bg-muted transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-white/5 hover:bg-white/10 transition-colors text-foreground/70"
             >
               {copied
-                ? <><Check className="w-3.5 h-3.5 text-green-600" /><span className="hidden sm:inline text-green-700">Copied!</span></>
+                ? <><Check className="w-3.5 h-3.5 text-emerald-400" /><span className="hidden sm:inline text-emerald-400">Copied!</span></>
                 : <><Copy className="w-3.5 h-3.5 text-muted-foreground" /><span className="hidden sm:inline">Copy Plan</span></>}
             </button>
           )}
 
-          {/* Spinner while loading */}
           {studyPlan.isPending && (
-            <Loader2 className="w-3.5 h-3.5 text-muted-foreground animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 text-primary animate-spin" />
           )}
 
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="p-1 rounded hover:bg-muted/50 transition-colors"
+            className="p-1 rounded hover:bg-white/10 transition-colors"
             aria-label={open ? "Collapse" : "Expand"}
           >
             {open
@@ -269,12 +267,12 @@ export default function StudyPlanSection({ summary, courseCode, studentProfile }
         </div>
       </div>
 
-      {/* Body — collapsible */}
+      {/* Body */}
       {open && (
         <div className="px-4 sm:px-6 pb-4 sm:pb-6">
           {studyPlan.isPending && (
             <div className="flex items-center gap-3 py-6 text-muted-foreground border-t border-border/50 pt-5">
-              <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+              <Loader2 className="w-5 h-5 animate-spin shrink-0 text-primary" />
               <div>
                 <p className="text-sm font-medium">
                   Building your personalized study plan from Reddit &amp; RMP…
