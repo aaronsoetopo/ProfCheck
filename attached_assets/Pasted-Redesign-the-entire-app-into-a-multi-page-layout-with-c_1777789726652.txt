@@ -1,0 +1,301 @@
+Redesign the entire app into a multi-page layout with clean 
+navigation. Instead of dumping everything on one page after 
+search, split the professor result into separate tabbed pages.
+
+═══════════════════════════════════════
+1. ROUTING STRUCTURE
+═══════════════════════════════════════
+
+Use React Router (install react-router-dom if not installed).
+Set up these routes:
+
+/ → Home (search page)
+/professor/:id → Professor Overview tab (default)
+/professor/:id/reviews → Student Voices tab
+/professor/:id/strategy → Study Strategy tab
+/compare → Compare search page
+/compare/result → Compare result page
+
+When user clicks Search from the homepage, navigate to 
+/professor/:id and pass the full professor data via 
+React Router state or a global context/store.
+
+═══════════════════════════════════════
+2. HOME PAGE — / 
+═══════════════════════════════════════
+
+Keep the current dark hero section with:
+- ProfCheck logo and nav bar at top
+- Big headline "Honest intel. Better registration."
+- Search form (professor name autocomplete, university, 
+  course code, personalize toggle)
+- Below the search form add 3 feature highlight cards:
+  Card 1: "📊 Real RMP Data" — pulls live ratings
+  Card 2: "🎯 Personalized Strategy" — tailored to you  
+  Card 3: "⚖ Side-by-Side Compare" — pick the best prof
+  Style: background #1A1A24, border-radius 16px, 
+  padding 24px, icon 32px, title 15px bold, 
+  desc 13px muted — displayed in a row
+
+═══════════════════════════════════════
+3. PROFESSOR RESULT — TAB NAVIGATION
+═══════════════════════════════════════
+
+After search resolves, show a persistent professor header 
+at the top (always visible across all tabs):
+
+PROFESSOR HEADER COMPONENT:
+- Background #1A1A24, border-bottom 1px solid 
+  rgba(255,255,255,0.08)
+- Left side: professor name (24px bold), university 
+  (14px muted), department chip if available
+- Right side: the score dial (80px), overall score 
+  number, and color-coded rating label 
+  (Excellent / Good / Mixed / Poor)
+- Below header: tab bar with 3 tabs:
+
+  [📋 Overview] [💬 Reviews] [📚 Strategy]
+
+  Active tab: bottom border 2px solid #6C63FF, 
+  color white, font-weight 600
+  Inactive tab: color #9B9BB4, no border
+  Tab bar background: #0F0F13
+  Sticky so it stays visible when scrolling
+
+═══════════════════════════════════════
+4. TAB 1 — OVERVIEW (default tab)
+═══════════════════════════════════════
+
+This tab shows the quick summary — keep it SHORT.
+Max content: fits on one screen without scrolling.
+
+SECTION A — METRICS ROW (top):
+3 stat cards in a row:
+- Difficulty: number + color bar
+- Would Take Again: percentage + circular progress
+- Total Reviews: number + "reviews on RMP"
+Each card: background #1A1A24, border-radius 14px, 
+padding 16px, centered text
+
+SECTION B — TAGS ROW:
+All 5 tags as purple chips in one horizontal row 
+(scrollable on mobile if overflow)
+
+SECTION C — TWO COLUMNS:
+Left column "The Good" — 3 bullet points, 
+teal left border card
+Right column "Watch Out For" — 3 bullet points, 
+red left border card
+
+SECTION D — SHOULD YOU TAKE THIS COURSE? 
+(only if courseCode was entered)
+A single card with:
+- Verdict badge (Highly Recommended / Recommended / 
+  Neutral / Avoid) with matching color
+- 2-3 sentence reason
+- "Best for:" and "Watch out if:" on two lines
+
+SECTION E — PERSONALIZED ADVICE BOX
+(only if studentProfile was filled)
+Purple gradient card with "✦ Personalized for you" 
+label and the personalizedAdvice text
+
+Bottom of Overview: Two CTA buttons
+[💬 Read Student Reviews →] [📚 Get Study Strategy →]
+These navigate to the other tabs.
+
+═══════════════════════════════════════
+5. TAB 2 — REVIEWS
+═══════════════════════════════════════
+
+Full dedicated page for student voices. 
+
+TOP: Rating Distribution bar chart
+(5★ to 1★ horizontal bars with percentages)
+Full width, prominent, with a summary line:
+"62% of students rated 4-5 stars"
+
+MIDDLE: Tab switcher [All] [😊 Positive] [😤 Negative]
+Show count badge on each tab button.
+
+REVIEW CARDS GRID:
+2-column grid on desktop, 1-column on mobile.
+Each card shows:
+- Star rating (colored stars)
+- Grade chip (Got an A / B / etc) if available
+- Course code chip in purple if available  
+- Review text (full text, no truncation on this page)
+- mainComplaint badge in red if negative review
+- Thumbs up/down count at bottom right
+
+BOTTOM: "What Hurt the Rating" box
+Only shows if negative reviews exist.
+Red tinted card listing top 3 mainComplaints 
+from negative reviews as bullet points.
+
+═══════════════════════════════════════
+6. TAB 3 — STRATEGY
+═══════════════════════════════════════
+
+Full dedicated page for the study plan.
+
+TOP: Time commitment badge (prominent, centered)
+"⏱ Expect 8-10 hrs/week outside class"
+Background #252533, purple text, large padding
+
+SECTION A — WEEKLY PLAN
+Full-width card, icon 📅, title "Weekly Approach"
+weeklyPlan text in a readable paragraph format
+
+SECTION B — TWO COLUMNS:
+Left: "✅ Do This" — 3 items with teal check icons
+Right: "❌ Avoid This" — 3 items with red X icons
+
+SECTION C — EXAM STRATEGY
+Full-width card, icon 📝, title "Exam Strategy"
+examStrategy text
+
+SECTION D — RESOURCES
+3 resource tip cards in a row, each with a 📖 icon
+and the resource text. Background #252533.
+
+SECTION E — REDDIT INSIGHTS
+2 cards with Reddit orange left border (3px #FF4500)
+Each shows the redditInsights text with a 
+Reddit-style upvote icon and "from Reddit" label
+
+BOTTOM: "Copy Full Study Plan" button
+Copies all strategy content as plain text to clipboard.
+Shows "✓ Copied!" for 2 seconds after click.
+
+═══════════════════════════════════════
+7. COMPARE FLOW — SEPARATE PAGES
+═══════════════════════════════════════
+
+/compare — Compare Search Page:
+- Same dark hero style as homepage
+- Title: "Compare Two Professors"
+- Two professor search rows (A and B) with 
+  autocomplete inputs
+- Shared course code field
+- One "Compare Both →" button (Promise.all call)
+- Personalize toggle (same student profile form)
+
+/compare/result — Compare Result Page:
+TAB navigation with 3 tabs:
+[⚖ Verdict] [📊 Side by Side] [📚 Strategy]
+
+Verdict tab (default):
+- Winner name huge (36px bold) at top center
+- Confidence badge (Strong / Moderate / Slight edge)
+- Headline sentence in large muted text
+- 3 reasons in teal bullet points
+- "When to pick the other prof" in amber card
+- "For STEM/Engineering students" in blue card
+- finalVerdict paragraph at bottom
+
+Side by Side tab:
+- Two professor overview cards side by side
+- Metrics comparison bars between them
+- Color arrows showing who wins each metric
+
+Strategy tab:
+- Two study plans side by side (or stacked on mobile)
+- A/B labeled clearly
+- Highlight differences in approach between the two profs
+
+═══════════════════════════════════════
+8. DARK MODE / LIGHT MODE TOGGLE
+═══════════════════════════════════════
+
+Add a theme toggle button in the top-right navbar.
+Icon: 🌙 for dark mode, ☀️ for light mode.
+Style the button: 
+  background #252533, 
+  border-radius 20px, 
+  padding 8px 14px,
+  font-size 16px,
+  no border,
+  cursor pointer
+
+Implement theming using CSS custom properties on :root.
+Add a data-theme attribute to the <html> element.
+Toggle between data-theme="dark" and data-theme="light"
+using JavaScript: 
+  document.documentElement.setAttribute('data-theme', theme)
+
+Save the preference to localStorage:
+  localStorage.setItem('theme', theme)
+Read it on page load and apply immediately to prevent flash.
+
+DARK THEME variables (default — already implemented):
+  --bg-primary: #0F0F13
+  --bg-card: #1A1A24
+  --bg-elevated: #252533
+  --text-primary: #FFFFFF
+  --text-secondary: #9B9BB4
+  --text-muted: #5A5A7A
+  --border: rgba(255,255,255,0.08)
+  --accent: #6C63FF
+  --success: #00D4AA
+  --warning: #F5A623
+  --danger: #FF6B6B
+
+LIGHT THEME variables:
+  --bg-primary: #F4F4F8
+  --bg-card: #FFFFFF
+  --bg-elevated: #EBEBF2
+  --text-primary: #0F0F1A
+  --text-secondary: #5A5A7A
+  --text-muted: #9B9BB4
+  --border: rgba(0,0,0,0.08)
+  --accent: #5B52E8
+  --success: #00A882
+  --warning: #D4891A
+  --danger: #E05555
+
+Replace ALL hardcoded color values in the CSS with 
+these CSS variables. Every background, text color, 
+border, and shadow must use var(--variable-name).
+
+Add a smooth transition on theme change:
+* { transition: background-color 0.2s ease, 
+               color 0.2s ease,
+               border-color 0.2s ease; }
+
+═══════════════════════════════════════
+9. NAVBAR (persistent across all pages)
+═══════════════════════════════════════
+
+Fixed top navbar on all pages:
+- Height: 60px
+- Background: var(--bg-card) with 
+  backdrop-filter: blur(12px)
+- Border-bottom: 1px solid var(--border)
+- Left: ProfCheck logo (📖 icon + "ProfCheck" text)
+- Center (desktop only): 
+  [Home] [Compare] links in muted text
+- Right: Dark/Light toggle button + 
+  if on a professor page show a 
+  "← New Search" ghost button
+
+On mobile: hide center links, keep logo and toggle.
+
+═══════════════════════════════════════
+10. PAGE TRANSITIONS
+═══════════════════════════════════════
+
+Add smooth fade transitions between pages/tabs.
+Wrap page content in a div with this CSS:
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-enter {
+  animation: fadeIn 0.25s ease forwards;
+}
+
+Apply .page-enter class to the content area of every 
+tab and every route page on mount.
