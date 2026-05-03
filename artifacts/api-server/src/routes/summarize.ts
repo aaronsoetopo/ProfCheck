@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { SummarizeProfessorBody } from "@workspace/api-zod";
+import { fetchRmpData } from "./search-professor";
 
 const router = Router();
 
@@ -20,6 +21,31 @@ router.post("/summarize", async (req, res) => {
     return;
   }
 
+  // Try to get real RMP data first
+  let rmpContext = "";
+  try {
+    const rmpData = await fetchRmpData(professorName, university);
+    if (rmpData) {
+      req.log.info({ numRatings: rmpData.stats.numRatings }, "Using real RMP data as context");
+      const comments = rmpData.ratings
+        .map((r) => r.comment)
+        .filter(Boolean)
+        .slice(0, 15)
+        .join("\n- ");
+      rmpContext =
+        `\n\nHere is REAL data fetched directly from Rate My Professors for ${professorName} at ${university}:\n` +
+        `Overall Rating: ${rmpData.stats.avgRating}\n` +
+        `Difficulty: ${rmpData.stats.avgDifficulty}\n` +
+        `Would Take Again: ${rmpData.stats.wouldTakeAgainPercent}%\n` +
+        `Number of Ratings: ${rmpData.stats.numRatings}\n` +
+        `Department: ${rmpData.stats.department}\n` +
+        `\nActual student comments:\n- ${comments}\n\n` +
+        `Use this real data for the numeric fields. Synthesize the comments for tags, pros, cons, studyStrategy, and topQuotes.`;
+    }
+  } catch (err) {
+    req.log.warn({ err }, "RMP lookup failed, proceeding with web search only");
+  }
+
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({
     model: "gemini-2.0-flash",
@@ -32,7 +58,7 @@ router.post("/summarize", async (req, res) => {
     1. site:ratemyprofessors.com "${professorName}" "${university}"
     2. Reddit reviews of "${professorName}" professor
     3. Any student forum or course review site
-
+    ${rmpContext}
     Based on all reviews found, return ONLY a raw JSON object 
     with NO markdown, no backticks, no explanation. Just JSON:
     {

@@ -1,8 +1,88 @@
 import { Router } from "express";
-import { ApifyClient } from "apify-client";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const router = Router();
+
+const RMP_URL = "https://www.ratemyprofessors.com/graphql";
+
+const RMP_HEADERS = {
+  Authorization: "Basic dGVzdDp0ZXN0",
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36",
+  "Content-Type": "application/json",
+};
+
+async function rmpPost(body: object): Promise<unknown> {
+  const res = await fetch(RMP_URL, {
+    method: "POST",
+    headers: RMP_HEADERS,
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`RMP HTTP ${res.status}`);
+  return res.json();
+}
+
+// Step 1: Find a school by name — returns { id, legacyId, name } or null
+async function searchSchool(universityName: string) {
+  const data = (await rmpPost({
+    query:
+      "query NewSearchSchoolsQuery($query: SchoolSearchQuery!) {newSearch {schools(query: $query) {edges {node {id legacyId name city state}}}}}",
+    variables: { query: { text: universityName } },
+  })) as { data?: { newSearch?: { schools?: { edges?: { node: { id: string; legacyId: number; name: string; city: string; state: string } }[] } } } };
+  const edges = data?.data?.newSearch?.schools?.edges ?? [];
+  return edges.length > 0 ? edges[0].node : null;
+}
+
+// Step 2: Find a teacher by name within a school — returns { id, legacyId, firstName, lastName } or null
+async function searchTeacher(professorName: string, schoolGraphqlId: string) {
+  const data = (await rmpPost({
+    query:
+      "query NewSearchTeachersQuery($query: TeacherSearchQuery!) {newSearch {teachers(query: $query) {edges {node {id legacyId firstName lastName school {name id} department}}}}}",
+    variables: { query: { text: professorName, schoolID: schoolGraphqlId } },
+  })) as { data?: { newSearch?: { teachers?: { edges?: { node: { id: string; legacyId: number; firstName: string; lastName: string; school: { name: string; id: string }; department: string } }[] } } } };
+  const edges = data?.data?.newSearch?.teachers?.edges ?? [];
+  return edges.length > 0 ? edges[0].node : null;
+}
+
+// Step 3: Get full professor stats using legacyId (mirrors Nobelz professor.py)
+async function getProfessorStats(legacyId: number) {
+  const encodedId = Buffer.from(`Teacher-${legacyId}`).toString("base64");
+  const data = (await rmpPost({
+    query:
+      "query RatingsListQuery($id: ID!) {node(id: $id) {... on Teacher {school {id name} courseCodes {courseName courseCount} firstName lastName numRatings avgDifficulty avgRating department wouldTakeAgainPercent}}}",
+    variables: { id: encodedId },
+  })) as { data?: { node?: Record<string, unknown> } };
+  return data?.data?.node ?? null;
+}
+
+// Step 4: Get individual ratings/comments (mirrors Nobelz ratingsquery.json)
+async function getProfessorRatings(legacyId: number, count: number) {
+  const encodedId = Buffer.from(`Teacher-${legacyId}`).toString("base64");
+  const data = (await rmpPost({
+    query:
+      "query RatingsListQuery($count: Int! $id: ID! $courseFilter: String $cursor: String) {node(id: $id) {... on Teacher {ratings(first: $count, after: $cursor, courseFilter: $courseFilter) {edges {node {comment date class helpfulRating difficultyRating attendanceMandatory wouldTakeAgain grade ratingTags thumbsUpTotal thumbsDownTotal}}}}}}",
+    variables: { id: encodedId, count: Math.min(count, 20) },
+  })) as { data?: { node?: { ratings?: { edges?: { node: Record<string, unknown> }[] } } } };
+  return data?.data?.node?.ratings?.edges?.map((e) => e.node) ?? [];
+}
+
+export async function fetchRmpData(
+  professorName: string,
+  university: string,
+): Promise<{ stats: Record<string, unknown>; ratings: Record<string, unknown>[] } | null> {
+  const school = await searchSchool(university);
+  if (!school) return null;
+
+  const teacher = await searchTeacher(professorName, school.id);
+  if (!teacher) return null;
+
+  const stats = await getProfessorStats(teacher.legacyId);
+  if (!stats || (stats.numRatings as number) === 0) return null;
+
+  const ratings = await getProfessorRatings(teacher.legacyId, (stats.numRatings as number));
+
+  return { stats, ratings };
+}
 
 async function geminiGoogleSearchFallback(
   professorName: string,
@@ -59,33 +139,21 @@ router.post("/search-professor", async (req, res) => {
     return;
   }
 
-  const apifyToken = process.env.APIFY_TOKEN;
   const geminiKey = process.env.GEMINI_API_KEY;
 
   try {
-    if (!apifyToken) throw new Error("APIFY_TOKEN is not set");
+    req.log.info({ professorName, university }, "Searching RMP via GraphQL");
+    const rmpData = await fetchRmpData(professorName, university);
 
-    const client = new ApifyClient({ token: apifyToken });
+    if (!rmpData) throw new Error("Professor not found on RMP");
 
-    req.log.info({ professorName, university }, "Starting Apify scraper");
-
-    const run = await client.actor("parseforge/rate-my-professors-scraper").call({
-      professorSearchQuery: professorName,
-      professorSchoolQuery: university,
-      maxItems: 1,
-    });
-
-    const { items } = await client.dataset(run.defaultDatasetId).listItems();
-    req.log.info({ count: items.length }, "Apify scraper finished");
-
-    if (items.length === 0) throw new Error("Apify returned no results");
-
-    res.json({ source: "apify", ...items[0] });
+    req.log.info({ numRatings: rmpData.stats.numRatings }, "RMP data fetched");
+    res.json({ source: "rmp", ...rmpData.stats, ratings: rmpData.ratings });
   } catch (err) {
-    req.log.warn({ err }, "Apify failed, falling back to Gemini");
+    req.log.warn({ err }, "RMP GraphQL lookup failed, falling back to Gemini");
 
     if (!geminiKey) {
-      res.status(500).json({ error: "Apify failed and GEMINI_API_KEY not set for fallback" });
+      res.status(500).json({ error: "RMP lookup failed and GEMINI_API_KEY not set" });
       return;
     }
 
@@ -94,7 +162,7 @@ router.post("/search-professor", async (req, res) => {
       res.json({ source: "gemini", ...fallback });
     } catch (geminiErr) {
       req.log.error({ err: geminiErr }, "Gemini fallback also failed");
-      res.status(500).json({ error: "Both Apify and Gemini fallback failed" });
+      res.status(500).json({ error: "Both RMP and Gemini fallback failed" });
     }
   }
 });
