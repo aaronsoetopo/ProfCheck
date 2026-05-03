@@ -57,6 +57,22 @@ export interface ProfessorSummary {
   shouldTakeCourse?: ProfessorSummaryShouldTakeCourse;
 }
 
+export interface CompareVerdictRequest {
+  prof1: ProfessorSummary;
+  prof2: ProfessorSummary;
+  courseCode?: string;
+}
+
+export interface CompareVerdictResponse {
+  winner: string;
+  confidence: string;
+  headline: string;
+  reasons: string[];
+  whenToPickLoser: string;
+  forEngineers: string;
+  finalVerdict: string;
+}
+
 export interface VerdictRequest {
   prof1: ProfessorSummary;
   prof2: ProfessorSummary;

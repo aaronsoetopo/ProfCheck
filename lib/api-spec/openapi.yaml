@@ -26,6 +26,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /compare-verdict:
+    post:
+      operationId: getCompareVerdict
+      tags: [profcheck]
+      summary: Rich AI verdict comparing two professors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompareVerdictRequest"
+      responses:
+        "200":
+          description: Rich comparison verdict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompareVerdictResponse"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /verdict:
     post:
       operationId: getVerdict
@@ -180,6 +204,45 @@ components:
         - cons
         - studyStrategy
         - topQuotes
+    CompareVerdictRequest:
+      type: object
+      properties:
+        prof1:
+          $ref: "#/components/schemas/ProfessorSummary"
+        prof2:
+          $ref: "#/components/schemas/ProfessorSummary"
+        courseCode:
+          type: string
+      required:
+        - prof1
+        - prof2
+    CompareVerdictResponse:
+      type: object
+      properties:
+        winner:
+          type: string
+        confidence:
+          type: string
+        headline:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        whenToPickLoser:
+          type: string
+        forEngineers:
+          type: string
+        finalVerdict:
+          type: string
+      required:
+        - winner
+        - confidence
+        - headline
+        - reasons
+        - whenToPickLoser
+        - forEngineers
+        - finalVerdict
     VerdictRequest:
       type: object
       properties:

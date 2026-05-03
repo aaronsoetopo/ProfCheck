@@ -17,6 +17,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  CompareVerdictRequest,
+  CompareVerdictResponse,
   ErrorResponse,
   HealthStatus,
   ProfessorSummary,
@@ -109,6 +111,92 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Rich AI verdict comparing two professors
+ */
+export const getGetCompareVerdictUrl = () => {
+  return `/api/compare-verdict`;
+};
+
+export const getCompareVerdict = async (
+  compareVerdictRequest: CompareVerdictRequest,
+  options?: RequestInit,
+): Promise<CompareVerdictResponse> => {
+  return customFetch<CompareVerdictResponse>(getGetCompareVerdictUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(compareVerdictRequest),
+  });
+};
+
+export const getGetCompareVerdictMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getCompareVerdict>>,
+    TError,
+    { data: BodyType<CompareVerdictRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getCompareVerdict>>,
+  TError,
+  { data: BodyType<CompareVerdictRequest> },
+  TContext
+> => {
+  const mutationKey = ["getCompareVerdict"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getCompareVerdict>>,
+    { data: BodyType<CompareVerdictRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getCompareVerdict(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetCompareVerdictMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getCompareVerdict>>
+>;
+export type GetCompareVerdictMutationBody = BodyType<CompareVerdictRequest>;
+export type GetCompareVerdictMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Rich AI verdict comparing two professors
+ */
+export const useGetCompareVerdict = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getCompareVerdict>>,
+    TError,
+    { data: BodyType<CompareVerdictRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getCompareVerdict>>,
+  TError,
+  { data: BodyType<CompareVerdictRequest> },
+  TContext
+> => {
+  return useMutation(getGetCompareVerdictMutationOptions(options));
+};
 
 /**
  * @summary AI verdict comparing two professors

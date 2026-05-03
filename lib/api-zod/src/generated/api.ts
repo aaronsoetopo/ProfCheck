@@ -16,6 +16,127 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary Rich AI verdict comparing two professors
+ */
+export const getCompareVerdictBodyProf1OverallScoreMax = 5;
+
+export const getCompareVerdictBodyProf1DifficultyMax = 5;
+
+export const getCompareVerdictBodyProf1WouldTakeAgainMin = 0;
+export const getCompareVerdictBodyProf1WouldTakeAgainMax = 100;
+
+export const getCompareVerdictBodyProf1NumRatingsMin = 0;
+
+export const getCompareVerdictBodyProf1CourseSpecificRatingMax = 5;
+
+export const getCompareVerdictBodyProf2OverallScoreMax = 5;
+
+export const getCompareVerdictBodyProf2DifficultyMax = 5;
+
+export const getCompareVerdictBodyProf2WouldTakeAgainMin = 0;
+export const getCompareVerdictBodyProf2WouldTakeAgainMax = 100;
+
+export const getCompareVerdictBodyProf2NumRatingsMin = 0;
+
+export const getCompareVerdictBodyProf2CourseSpecificRatingMax = 5;
+
+export const GetCompareVerdictBody = zod.object({
+  prof1: zod.object({
+    professorName: zod.string().optional(),
+    university: zod.string().optional(),
+    overallScore: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf1OverallScoreMax),
+    difficulty: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf1DifficultyMax),
+    wouldTakeAgain: zod
+      .number()
+      .min(getCompareVerdictBodyProf1WouldTakeAgainMin)
+      .max(getCompareVerdictBodyProf1WouldTakeAgainMax)
+      .nullish(),
+    numRatings: zod
+      .number()
+      .min(getCompareVerdictBodyProf1NumRatingsMin)
+      .optional(),
+    tags: zod.array(zod.string()),
+    pros: zod.array(zod.string()),
+    cons: zod.array(zod.string()),
+    studyStrategy: zod.string(),
+    topQuotes: zod.array(zod.string()),
+    noDataFound: zod.boolean().optional(),
+    courseSpecificRating: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf1CourseSpecificRatingMax)
+      .nullish(),
+    courseSpecificTips: zod.array(zod.string()).nullish(),
+    shouldTakeCourse: zod
+      .object({
+        verdict: zod.string(),
+        reason: zod.string(),
+        bestFor: zod.string(),
+        watchOut: zod.string(),
+      })
+      .nullish(),
+  }),
+  prof2: zod.object({
+    professorName: zod.string().optional(),
+    university: zod.string().optional(),
+    overallScore: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf2OverallScoreMax),
+    difficulty: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf2DifficultyMax),
+    wouldTakeAgain: zod
+      .number()
+      .min(getCompareVerdictBodyProf2WouldTakeAgainMin)
+      .max(getCompareVerdictBodyProf2WouldTakeAgainMax)
+      .nullish(),
+    numRatings: zod
+      .number()
+      .min(getCompareVerdictBodyProf2NumRatingsMin)
+      .optional(),
+    tags: zod.array(zod.string()),
+    pros: zod.array(zod.string()),
+    cons: zod.array(zod.string()),
+    studyStrategy: zod.string(),
+    topQuotes: zod.array(zod.string()),
+    noDataFound: zod.boolean().optional(),
+    courseSpecificRating: zod
+      .number()
+      .min(1)
+      .max(getCompareVerdictBodyProf2CourseSpecificRatingMax)
+      .nullish(),
+    courseSpecificTips: zod.array(zod.string()).nullish(),
+    shouldTakeCourse: zod
+      .object({
+        verdict: zod.string(),
+        reason: zod.string(),
+        bestFor: zod.string(),
+        watchOut: zod.string(),
+      })
+      .nullish(),
+  }),
+  courseCode: zod.string().optional(),
+});
+
+export const GetCompareVerdictResponse = zod.object({
+  winner: zod.string(),
+  confidence: zod.string(),
+  headline: zod.string(),
+  reasons: zod.array(zod.string()),
+  whenToPickLoser: zod.string(),
+  forEngineers: zod.string(),
+  finalVerdict: zod.string(),
+});
+
+/**
  * @summary AI verdict comparing two professors
  */
 export const getVerdictBodyProf1OverallScoreMax = 5;

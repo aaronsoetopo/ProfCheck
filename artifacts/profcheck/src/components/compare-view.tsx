@@ -1,7 +1,10 @@
 import { useEffect } from "react";
-import { ArrowLeft, ArrowRight, Minus, Scale, Loader2, AlertCircle } from "lucide-react";
-import { useGetVerdict } from "@workspace/api-client-react";
-import type { ProfessorSummary } from "@workspace/api-client-react";
+import {
+  ArrowLeft, ArrowRight, Minus, Scale, Loader2, AlertCircle,
+  Trophy, Zap, FlaskConical, Users, ChevronRight,
+} from "lucide-react";
+import { useGetCompareVerdict } from "@workspace/api-client-react";
+import type { ProfessorSummary, CompareVerdictResponse } from "@workspace/api-client-react";
 import ProfessorCard from "./professor-card";
 
 type Prof = ProfessorSummary & {
@@ -9,11 +12,20 @@ type Prof = ProfessorSummary & {
   university?: string;
   numRatings?: number;
   noDataFound?: boolean;
+  courseSpecificRating?: number | null;
+  courseSpecificTips?: string[] | null;
+  shouldTakeCourse?: {
+    verdict: string;
+    reason: string;
+    bestFor: string;
+    watchOut: string;
+  } | null;
 };
 
 interface CompareViewProps {
   prof1: Prof;
   prof2: Prof;
+  courseCode?: string;
 }
 
 interface MetricRowProps {
@@ -32,28 +44,21 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 py-2.5 sm:py-3 border-b border-border/60 last:border-0">
-      {/* A value */}
       <div className="w-12 sm:w-20 text-right shrink-0">
         <span className={`text-base sm:text-lg font-bold tabular-nums ${aWins ? "text-green-600" : "text-foreground/60"}`}>
           {fmt(a)}
         </span>
       </div>
-
-      {/* Arrow + label */}
       <div className="flex-1 flex flex-col items-center gap-0.5 min-w-0">
         <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wide sm:tracking-widest text-muted-foreground text-center leading-tight">
           {label}
         </span>
-        {tie ? (
-          <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />
-        ) : aWins ? (
-          <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />
-        ) : (
-          <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />
-        )}
+        {tie
+          ? <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />
+          : aWins
+            ? <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />
+            : <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-500" />}
       </div>
-
-      {/* B value */}
       <div className="w-12 sm:w-20 text-left shrink-0">
         <span className={`text-base sm:text-lg font-bold tabular-nums ${bWins ? "text-green-600" : "text-foreground/60"}`}>
           {fmt(b)}
@@ -63,11 +68,105 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
   );
 }
 
-export default function CompareView({ prof1, prof2 }: CompareViewProps) {
-  const verdict = useGetVerdict();
+const CONFIDENCE_STYLES: Record<string, string> = {
+  "Strong":      "bg-green-100 text-green-800 border-green-300",
+  "Moderate":    "bg-blue-100 text-blue-800 border-blue-300",
+  "Slight edge": "bg-amber-100 text-amber-800 border-amber-300",
+};
+
+function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; name1: string; name2: string }) {
+  const loserName = data.winner === name1 ? name2 : name1;
+  const confStyle = CONFIDENCE_STYLES[data.confidence] ?? CONFIDENCE_STYLES["Moderate"];
+
+  return (
+    <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-slate-50 to-slate-100/60 shadow-md overflow-hidden">
+      {/* Winner banner */}
+      <div className="bg-primary px-5 sm:px-8 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+        <div className="flex items-center gap-3 shrink-0">
+          <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-amber-300 shrink-0" />
+          <div>
+            <p className="text-primary-foreground/70 text-[10px] sm:text-xs uppercase tracking-widest font-semibold">
+              Recommended
+            </p>
+            <h3 className="font-serif font-bold text-xl sm:text-3xl text-primary-foreground leading-tight">
+              {data.winner}
+            </h3>
+          </div>
+        </div>
+        <div className="sm:ml-auto">
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border ${confStyle}`}>
+            <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            {data.confidence} recommendation
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
+        {/* Headline */}
+        <p className="font-serif text-base sm:text-lg font-semibold text-foreground leading-snug border-l-4 border-primary/40 pl-3 sm:pl-4">
+          {data.headline}
+        </p>
+
+        {/* Why the winner wins */}
+        <div>
+          <h4 className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2 sm:mb-3">
+            Why {data.winner.split(" ").at(-1)} wins
+          </h4>
+          <ul className="space-y-2">
+            {data.reasons.map((reason, i) => (
+              <li key={i} className="flex gap-2.5 items-start">
+                <ChevronRight className="w-4 h-4 text-primary/60 shrink-0 mt-0.5" />
+                <span className="text-sm text-foreground/80 leading-relaxed">{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Secondary details grid */}
+        <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+          {/* When to pick the loser */}
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-700">
+                When to pick {loserName.split(" ").at(-1)} instead
+              </p>
+            </div>
+            <p className="text-xs sm:text-sm text-amber-900/80 leading-relaxed">{data.whenToPickLoser}</p>
+          </div>
+
+          {/* For STEM students */}
+          <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 shrink-0" />
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-blue-700">
+                STEM / Engineers
+              </p>
+            </div>
+            <p className="text-xs sm:text-sm text-blue-900/80 leading-relaxed">{data.forEngineers}</p>
+          </div>
+        </div>
+
+        {/* Final verdict */}
+        <div className="rounded-xl bg-card border border-border p-3 sm:p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground shrink-0" />
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              The Bottom Line
+            </p>
+          </div>
+          <p className="text-sm text-foreground/80 leading-relaxed">{data.finalVerdict}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function CompareView({ prof1, prof2, courseCode }: CompareViewProps) {
+  const verdict = useGetCompareVerdict();
 
   useEffect(() => {
-    verdict.mutate({ data: { prof1, prof2 } });
+    verdict.mutate({ data: { prof1, prof2, courseCode } });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -76,7 +175,7 @@ export default function CompareView({ prof1, prof2 }: CompareViewProps) {
 
   return (
     <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
-      {/* Compare header bar */}
+      {/* Quick-glance metric bar */}
       <div className="rounded-2xl border bg-card shadow-sm p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
           <h2 className="font-serif text-base sm:text-xl font-bold text-foreground truncate max-w-[38%]">
@@ -90,8 +189,6 @@ export default function CompareView({ prof1, prof2 }: CompareViewProps) {
             {name2}
           </h2>
         </div>
-
-        {/* Metric rows */}
         <div className="divide-y divide-border/60">
           <MetricRow label="Overall Rating" a={prof1.overallScore} b={prof2.overallScore} higherWins />
           <MetricRow label="Difficulty (lower = easier)" a={prof1.difficulty} b={prof2.difficulty} higherWins={false} />
@@ -107,41 +204,30 @@ export default function CompareView({ prof1, prof2 }: CompareViewProps) {
 
       {/* Stacked cards — side-by-side on lg+ */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="min-w-0">
-          <ProfessorCard data={prof1} />
-        </div>
-        <div className="min-w-0">
-          <ProfessorCard data={prof2} />
-        </div>
+        <div className="min-w-0"><ProfessorCard data={prof1} /></div>
+        <div className="min-w-0"><ProfessorCard data={prof2} /></div>
       </div>
 
-      {/* Verdict */}
-      <div className="rounded-2xl border-2 border-secondary/40 bg-gradient-to-br from-amber-50 to-amber-100/50 p-4 sm:p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-3 sm:mb-4">
-          <Scale className="w-4 h-4 sm:w-5 sm:h-5 text-secondary shrink-0" />
-          <h3 className="font-serif text-lg sm:text-xl font-bold text-foreground">The Verdict</h3>
+      {/* Rich AI verdict */}
+      {verdict.isPending && (
+        <div className="rounded-2xl border bg-card p-6 sm:p-8 flex items-center justify-center gap-3 text-muted-foreground">
+          <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+          <span className="text-sm font-medium">Consulting the AI advisor…</span>
         </div>
+      )}
 
-        {verdict.isPending && (
-          <div className="flex items-center gap-3 text-muted-foreground">
-            <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin shrink-0" />
-            <span className="text-sm font-medium">Consulting the AI advisor…</span>
-          </div>
-        )}
+      {verdict.isError && (
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 flex items-center gap-3 text-destructive">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span className="text-sm">Couldn't generate a verdict. Try refreshing.</span>
+        </div>
+      )}
 
-        {verdict.isError && (
-          <div className="flex items-center gap-3 text-destructive">
-            <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-            <span className="text-sm">Couldn't generate a verdict. Try refreshing.</span>
-          </div>
-        )}
-
-        {verdict.isSuccess && verdict.data?.verdict && (
-          <p className="text-foreground/80 leading-relaxed text-sm sm:text-[0.97rem]">
-            {verdict.data.verdict}
-          </p>
-        )}
-      </div>
+      {verdict.isSuccess && verdict.data && (
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <VerdictCard data={verdict.data} name1={name1} name2={name2} />
+        </div>
+      )}
     </div>
   );
 }

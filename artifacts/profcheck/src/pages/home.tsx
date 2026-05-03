@@ -366,7 +366,11 @@ export default function Home() {
 
             {bothReady && !eitherPending && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <CompareView prof1={summarize1.data!} prof2={summarize2.data!} />
+                <CompareView
+                  prof1={summarize1.data!}
+                  prof2={summarize2.data!}
+                  courseCode={course1 || course2 || undefined}
+                />
               </div>
             )}
 

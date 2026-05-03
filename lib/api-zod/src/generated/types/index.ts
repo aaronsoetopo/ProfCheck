@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./compareVerdictRequest";
+export * from "./compareVerdictResponse";
 export * from "./errorResponse";
 export * from "./healthStatus";
 export * from "./professorSummary";
