@@ -4,7 +4,6 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 const router = Router();
 
 const RMP_URL = "https://www.ratemyprofessors.com/graphql";
-
 const RMP_HEADERS = {
   Authorization: "Basic dGVzdDp0ZXN0",
   "User-Agent":
@@ -22,66 +21,109 @@ async function rmpPost(body: object): Promise<unknown> {
   return res.json();
 }
 
-// Step 1: Find a school by name — returns { id, legacyId, name } or null
-async function searchSchool(universityName: string) {
+type TeacherNode = {
+  id: string;
+  legacyId: number;
+  firstName: string;
+  lastName: string;
+  department: string;
+  avgRating: number;
+  avgDifficulty: number;
+  wouldTakeAgainPercent: number;
+  numRatings: number;
+  teacherRatingTags: { tagName: string; tagCount: number }[];
+  school: { id: string; name: string };
+};
+
+// Search teachers by name — returns up to 20 results with full rating fields
+async function searchTeachers(text: string): Promise<TeacherNode[]> {
   const data = (await rmpPost({
-    query:
-      "query NewSearchSchoolsQuery($query: SchoolSearchQuery!) {newSearch {schools(query: $query) {edges {node {id legacyId name city state}}}}}",
-    variables: { query: { text: universityName } },
-  })) as { data?: { newSearch?: { schools?: { edges?: { node: { id: string; legacyId: number; name: string; city: string; state: string } }[] } } } };
-  const edges = data?.data?.newSearch?.schools?.edges ?? [];
-  return edges.length > 0 ? edges[0].node : null;
+    query: `query NewSearchTeachersQuery($query: TeacherSearchQuery!) {
+      newSearch {
+        teachers(query: $query) {
+          edges {
+            node {
+              id legacyId firstName lastName department
+              avgRating avgDifficulty wouldTakeAgainPercent numRatings
+              teacherRatingTags { tagName tagCount }
+              school { id name }
+            }
+          }
+        }
+      }
+    }`,
+    variables: { query: { text } },
+  })) as {
+    data?: { newSearch?: { teachers?: { edges?: { node: TeacherNode }[] } } };
+  };
+  return data?.data?.newSearch?.teachers?.edges?.map((e) => e.node) ?? [];
 }
 
-// Step 2: Find a teacher by name within a school — returns { id, legacyId, firstName, lastName } or null
-async function searchTeacher(professorName: string, schoolGraphqlId: string) {
+// Fetch individual student comments using the teacher's GraphQL id
+async function fetchRatings(teacherId: string, count: number): Promise<Record<string, unknown>[]> {
   const data = (await rmpPost({
-    query:
-      "query NewSearchTeachersQuery($query: TeacherSearchQuery!) {newSearch {teachers(query: $query) {edges {node {id legacyId firstName lastName school {name id} department}}}}}",
-    variables: { query: { text: professorName, schoolID: schoolGraphqlId } },
-  })) as { data?: { newSearch?: { teachers?: { edges?: { node: { id: string; legacyId: number; firstName: string; lastName: string; school: { name: string; id: string }; department: string } }[] } } } };
-  const edges = data?.data?.newSearch?.teachers?.edges ?? [];
-  return edges.length > 0 ? edges[0].node : null;
-}
-
-// Step 3: Get full professor stats using legacyId (mirrors Nobelz professor.py)
-async function getProfessorStats(legacyId: number) {
-  const encodedId = Buffer.from(`Teacher-${legacyId}`).toString("base64");
-  const data = (await rmpPost({
-    query:
-      "query RatingsListQuery($id: ID!) {node(id: $id) {... on Teacher {school {id name} courseCodes {courseName courseCount} firstName lastName numRatings avgDifficulty avgRating department wouldTakeAgainPercent}}}",
-    variables: { id: encodedId },
-  })) as { data?: { node?: Record<string, unknown> } };
-  return data?.data?.node ?? null;
-}
-
-// Step 4: Get individual ratings/comments (mirrors Nobelz ratingsquery.json)
-async function getProfessorRatings(legacyId: number, count: number) {
-  const encodedId = Buffer.from(`Teacher-${legacyId}`).toString("base64");
-  const data = (await rmpPost({
-    query:
-      "query RatingsListQuery($count: Int! $id: ID! $courseFilter: String $cursor: String) {node(id: $id) {... on Teacher {ratings(first: $count, after: $cursor, courseFilter: $courseFilter) {edges {node {comment date class helpfulRating difficultyRating attendanceMandatory wouldTakeAgain grade ratingTags thumbsUpTotal thumbsDownTotal}}}}}}",
-    variables: { id: encodedId, count: Math.min(count, 20) },
-  })) as { data?: { node?: { ratings?: { edges?: { node: Record<string, unknown> }[] } } } };
+    query: `query RatingsListQuery($count: Int! $id: ID!) {
+      node(id: $id) {
+        ... on Teacher {
+          ratings(first: $count) {
+            edges {
+              node { comment date class helpfulRating difficultyRating wouldTakeAgain grade ratingTags }
+            }
+          }
+        }
+      }
+    }`,
+    variables: { id: teacherId, count: Math.min(count, 20) },
+  })) as {
+    data?: { node?: { ratings?: { edges?: { node: Record<string, unknown> }[] } } };
+  };
   return data?.data?.node?.ratings?.edges?.map((e) => e.node) ?? [];
+}
+
+function schoolMatches(schoolName: string, university: string): boolean {
+  const s = schoolName.toLowerCase();
+  const u = university.toLowerCase().trim();
+
+  // Direct substring match (handles "MIT", "UCLA", full names, etc.)
+  if (s.includes(u)) return true;
+
+  // Acronym/abbreviation check: skip articles/prepositions when forming initials
+  // e.g. "Massachusetts Institute of Technology" -> skip "of" -> "MIT"
+  const STOP_WORDS = new Set(["of", "the", "and", "at", "in", "a", "an", "for", "de"]);
+  if (u.length <= 7 && /^[a-z]+$/.test(u)) {
+    const acronym = schoolName
+      .split(/\s+/)
+      .filter((w) => !STOP_WORDS.has(w.toLowerCase()))
+      .map((w) => w[0]?.toLowerCase() ?? "")
+      .join("");
+    if (acronym === u || acronym.startsWith(u)) return true;
+  }
+
+  // Word overlap: any word ≥ 3 chars from university input appears in school name
+  const words = u.split(/\s+/).filter((w) => w.length >= 3);
+  return words.some((w) => s.includes(w));
 }
 
 export async function fetchRmpData(
   professorName: string,
   university: string,
-): Promise<{ stats: Record<string, unknown>; ratings: Record<string, unknown>[] } | null> {
-  const school = await searchSchool(university);
-  if (!school) return null;
+): Promise<{ teacher: TeacherNode; ratings: Record<string, unknown>[] } | null> {
+  // First try: search by professor name only, filter by school client-side
+  let teachers = await searchTeachers(professorName);
 
-  const teacher = await searchTeacher(professorName, school.id);
-  if (!teacher) return null;
+  let match = teachers.find((t) => schoolMatches(t.school.name, university));
 
-  const stats = await getProfessorStats(teacher.legacyId);
-  if (!stats || (stats.numRatings as number) === 0) return null;
+  // Second try: search with combined name + university for more targeted results
+  if (!match) {
+    teachers = await searchTeachers(`${professorName} ${university}`);
+    match = teachers.find((t) => schoolMatches(t.school.name, university));
+  }
 
-  const ratings = await getProfessorRatings(teacher.legacyId, (stats.numRatings as number));
+  // No match found at this university — don't return a result from the wrong school
+  if (!match || match.numRatings === 0) return null;
 
-  return { stats, ratings };
+  const ratings = await fetchRatings(match.id, match.numRatings);
+  return { teacher: match, ratings };
 }
 
 async function geminiGoogleSearchFallback(
@@ -96,27 +138,17 @@ async function geminiGoogleSearchFallback(
   } as Parameters<typeof genAI.getGenerativeModel>[0]);
 
   const prompt = `
-    Search the web for student reviews of professor "${professorName}" 
-    at "${university}". Search these sources in order:
-    1. site:ratemyprofessors.com "${professorName}" "${university}"
-    2. Reddit reviews of "${professorName}" professor
-    3. Any student forum or course review site
-
-    Based on all reviews found, return ONLY a raw JSON object 
-    with NO markdown, no backticks, no explanation. Just JSON:
+    Search the web for student reviews of professor "${professorName}" at "${university}".
+    Search site:ratemyprofessors.com, Reddit, and any student forums.
+    Return ONLY a raw JSON object with NO markdown, no backticks:
     {
-      "professorName": string,
-      "university": string,
-      "overallScore": number (1.0-5.0),
-      "difficulty": number (1.0-5.0),
-      "wouldTakeAgainPercent": number (0-100),
-      "numRatings": number,
-      "tags": [exactly 5 short strings],
-      "pros": [exactly 3 strings],
-      "cons": [exactly 3 strings],
-      "studyStrategy": string (2-3 sentences of advice),
+      "professorName": string, "university": string,
+      "overallScore": number (1.0-5.0), "difficulty": number (1.0-5.0),
+      "wouldTakeAgainPercent": number (0-100), "numRatings": number,
+      "tags": [exactly 5 short strings], "pros": [exactly 3 strings],
+      "cons": [exactly 3 strings], "studyStrategy": string,
       "topQuotes": [exactly 3 paraphrased student quotes],
-      "noDataFound": boolean (true only if zero reviews found)
+      "noDataFound": boolean
     }
   `;
 
@@ -139,24 +171,20 @@ router.post("/search-professor", async (req, res) => {
     return;
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY;
-
   try {
-    req.log.info({ professorName, university }, "Searching RMP via GraphQL");
+    req.log.info({ professorName, university }, "Searching RMP GraphQL");
     const rmpData = await fetchRmpData(professorName, university);
-
     if (!rmpData) throw new Error("Professor not found on RMP");
 
-    req.log.info({ numRatings: rmpData.stats.numRatings }, "RMP data fetched");
-    res.json({ source: "rmp", ...rmpData.stats, ratings: rmpData.ratings });
+    req.log.info({ numRatings: rmpData.teacher.numRatings, school: rmpData.teacher.school.name }, "RMP match found");
+    res.json({ source: "rmp", ...rmpData.teacher, ratings: rmpData.ratings });
   } catch (err) {
-    req.log.warn({ err }, "RMP GraphQL lookup failed, falling back to Gemini");
-
+    req.log.warn({ err }, "RMP lookup failed, falling back to Gemini");
+    const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) {
       res.status(500).json({ error: "RMP lookup failed and GEMINI_API_KEY not set" });
       return;
     }
-
     try {
       const fallback = await geminiGoogleSearchFallback(professorName, university, geminiKey);
       res.json({ source: "gemini", ...fallback });
