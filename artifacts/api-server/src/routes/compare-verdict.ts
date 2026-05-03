@@ -89,6 +89,70 @@ Compare these two professors and provide a clear recommendation. Return ONLY a J
 ${adviceField}
 }`;
 
+  function buildFallbackVerdict(): Record<string, unknown> {
+    const name1 = (prof1.professorName as string | undefined) ?? "Professor 1";
+    const name2 = (prof2.professorName as string | undefined) ?? "Professor 2";
+    const score1 = (prof1.overallScore as number | undefined) ?? 0;
+    const score2 = (prof2.overallScore as number | undefined) ?? 0;
+    const diff1 = (prof1.difficulty as number | undefined) ?? 3;
+    const diff2 = (prof2.difficulty as number | undefined) ?? 3;
+    const wta1 = (prof1.wouldTakeAgain as number | null | undefined) ?? null;
+    const wta2 = (prof2.wouldTakeAgain as number | null | undefined) ?? null;
+    const ratings1 = (prof1.numRatings as number | undefined) ?? 0;
+    const ratings2 = (prof2.numRatings as number | undefined) ?? 0;
+
+    // Score each professor on a simple composite: rating (weighted 50%) + ease (inverted diff, 30%) + would-take-again (20%)
+    const ease1 = (5 - diff1) / 5;
+    const ease2 = (5 - diff2) / 5;
+    const wta1Norm = wta1 != null ? wta1 / 100 : 0.5;
+    const wta2Norm = wta2 != null ? wta2 / 100 : 0.5;
+    const composite1 = (score1 / 5) * 0.5 + ease1 * 0.3 + wta1Norm * 0.2;
+    const composite2 = (score2 / 5) * 0.5 + ease2 * 0.3 + wta2Norm * 0.2;
+
+    const winner = composite1 >= composite2 ? name1 : name2;
+    const loser = composite1 >= composite2 ? name2 : name1;
+    const winnerScore = composite1 >= composite2 ? score1 : score2;
+    const loserScore = composite1 >= composite2 ? score2 : score1;
+    const winnerDiff = composite1 >= composite2 ? diff1 : diff2;
+    const loserDiff = composite1 >= composite2 ? diff2 : diff1;
+    const margin = Math.abs(composite1 - composite2);
+    const confidence = margin > 0.12 ? "Strong" : margin > 0.05 ? "Moderate" : "Slight edge";
+
+    const reasons: string[] = [];
+    if (winnerScore > loserScore + 0.2) {
+      reasons.push(`Higher overall rating (${winnerScore.toFixed(1)} vs ${loserScore.toFixed(1)}/5.0)`);
+    } else if (winnerScore >= loserScore) {
+      reasons.push(`Comparable overall ratings — ${winner} edges slightly at ${winnerScore.toFixed(1)}/5.0`);
+    }
+    if (winnerDiff < loserDiff - 0.3) {
+      reasons.push(`Lower difficulty rating (${winnerDiff.toFixed(1)} vs ${loserDiff.toFixed(1)}/5) — easier to manage`);
+    }
+    const winnerWta = composite1 >= composite2 ? wta1 : wta2;
+    const loserWta = composite1 >= composite2 ? wta2 : wta1;
+    if (winnerWta != null && loserWta != null && winnerWta > loserWta + 10) {
+      reasons.push(`More students would take ${winner} again (${Math.round(winnerWta)}% vs ${Math.round(loserWta)}%)`);
+    }
+    const winnerRatings = composite1 >= composite2 ? ratings1 : ratings2;
+    const loserRatings = composite1 >= composite2 ? ratings2 : ratings1;
+    if (winnerRatings > loserRatings * 1.5 && winnerRatings > 20) {
+      reasons.push(`More reviews available (${winnerRatings} vs ${loserRatings}) — more reliable data`);
+    }
+    while (reasons.length < 3) {
+      reasons.push(`Based on Rate My Professors data — AI comparison temporarily unavailable`);
+    }
+
+    return {
+      winner,
+      confidence,
+      headline: `${winner} comes out ahead based on student ratings and difficulty data.`,
+      reasons: reasons.slice(0, 3),
+      whenToPickLoser: `Choose ${loser} if their teaching style or course schedule works better for you — the data is close enough that personal fit matters.`,
+      forEngineers: `Both professors teach in an academic setting. Check which one has more reviews for your specific course code for the most relevant insight.`,
+      finalVerdict: `Based on Rate My Professors data, ${winner} (${winnerScore.toFixed(1)}/5.0) has the edge over ${loser} (${loserScore.toFixed(1)}/5.0). ${confidence === "Strong" ? "This is a fairly clear recommendation." : "It's close — both are reasonable choices."} AI-powered analysis will be available once the daily quota resets.`,
+      personalizedAdvice: null,
+    };
+  }
+
   try {
     req.log.info({ courseCode }, "Generating compare verdict");
 
@@ -116,7 +180,7 @@ ${adviceField}
     } catch {
       const match = raw.match(/\{[\s\S]*\}/);
       if (!match) {
-        res.status(500).json({ error: "No JSON found in Groq response" });
+        res.json(buildFallbackVerdict());
         return;
       }
       data = JSON.parse(match[0]) as Record<string, unknown>;
@@ -125,10 +189,8 @@ ${adviceField}
     if (!studentProfile) data.personalizedAdvice = null;
     res.json(data);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("Compare verdict Groq FAILED:", msg.slice(0, 300));
-    req.log.error({ err }, "Compare verdict Groq call failed");
-    res.status(500).json({ error: "Failed to generate verdict", detail: msg.slice(0, 200) });
+    req.log.warn({ err }, "Compare verdict Groq unavailable, returning data-driven fallback");
+    res.json(buildFallbackVerdict());
   }
 });
 

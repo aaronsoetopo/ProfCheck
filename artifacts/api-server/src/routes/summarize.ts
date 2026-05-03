@@ -125,15 +125,32 @@ function deriveTagsFromComments(comments: string[]): string[] {
   return found;
 }
 
-function extractMainComplaint(comment: string): string {
-  if (!comment || comment.length < 10) return "Negative review";
-  // Take first sentence or first 60 chars, whichever is shorter
-  const firstSentence = comment.split(/[.!?]/)[0]?.trim() ?? comment;
-  if (firstSentence.length <= 60) return firstSentence;
-  // Trim to last full word within 60 chars
-  const trimmed = firstSentence.slice(0, 60);
-  const lastSpace = trimmed.lastIndexOf(" ");
-  return lastSpace > 20 ? trimmed.slice(0, lastSpace) : trimmed;
+const COMPLAINT_PATTERNS: { label: string; keywords: string[] }[] = [
+  { label: "Harsh Grader",        keywords: ["harsh grader", "hard grader", "tough grader", "strict grader", "unfair grade", "grades harshly"] },
+  { label: "Unclear Teaching",    keywords: ["doesn't explain", "hard to understand", "confusing", "unclear", "doesn't make sense", "lost in class"] },
+  { label: "Hard Exams",          keywords: ["hard exam", "difficult exam", "brutal exam", "impossible test", "unfair test", "hard test", "hard midterm", "hard final"] },
+  { label: "Dismissive Attitude", keywords: ["rude", "condescending", "dismissive", "laugh at", "makes you feel dumb", "embarrass", "unhelpful attitude"] },
+  { label: "Heavy Workload",      keywords: ["too much homework", "a lot of work", "heavy workload", "tons of assignments", "too many assignments"] },
+  { label: "Boring Lectures",     keywords: ["boring", "monotone", "dull lecture", "reads off slides", "put me to sleep"] },
+  { label: "Poor Communication",  keywords: ["doesn't respond", "hard to reach", "never replies", "unavailable", "no office hours"] },
+  { label: "Disorganized",        keywords: ["disorganized", "unorganized", "unprepared", "all over the place", "no structure"] },
+  { label: "Strict Attendance",   keywords: ["attendance mandatory", "penalizes absence", "marks you down", "strict about attendance"] },
+  { label: "Curve Dependent",     keywords: ["fails everyone", "class average low", "no curve", "everyone fails", "brutal curve"] },
+  { label: "Slow Feedback",       keywords: ["late grades", "doesn't return", "slow grader", "takes forever to grade", "no feedback"] },
+];
+
+function classifyComplaint(comment: string): string {
+  if (!comment || comment.length < 5) return "Negative Review";
+  const lower = comment.toLowerCase();
+  for (const { label, keywords } of COMPLAINT_PATTERNS) {
+    if (keywords.some((kw) => lower.includes(kw))) return label;
+  }
+  // Fallback: detect broad sentiment categories
+  if (/rude|mean|horrible|awful|terrible|worst/.test(lower)) return "Poor Attitude";
+  if (/hard|difficult|tough|brutal|impossible/.test(lower)) return "Very Difficult";
+  if (/boring|dull|monotone|sleep/.test(lower)) return "Unengaging";
+  if (/unfair|bias|arbitrary|inconsistent/.test(lower)) return "Unfair Grading";
+  return "Low Rating";
 }
 
 function buildRmpOnlyResponse(
@@ -193,7 +210,7 @@ function buildRmpOnlyResponse(
     grade: (r.grade as string | null) || null,
     courseCode: (r.class as string | null) || null,
     sentiment: "negative",
-    mainComplaint: extractMainComplaint((r.comment as string) || ""),
+    mainComplaint: classifyComplaint((r.comment as string) || ""),
   }));
 
   return {
