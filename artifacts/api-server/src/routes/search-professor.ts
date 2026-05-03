@@ -66,13 +66,13 @@ async function fetchRatings(teacherId: string, count: number): Promise<Record<st
         ... on Teacher {
           ratings(first: $count) {
             edges {
-              node { comment date class helpfulRating difficultyRating wouldTakeAgain grade ratingTags }
+              node { comment date class helpfulRating qualityRating difficultyRating wouldTakeAgain grade ratingTags thumbsUpTotal thumbsDownTotal }
             }
           }
         }
       }
     }`,
-    variables: { id: teacherId, count: Math.min(count, 20) },
+    variables: { id: teacherId, count: Math.min(count, 40) },
   })) as {
     data?: { node?: { ratings?: { edges?: { node: Record<string, unknown> }[] } } };
   };

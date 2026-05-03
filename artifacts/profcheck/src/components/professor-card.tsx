@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { CheckCircle, XCircle, Lightbulb, Quote, Hash, ThumbsUp, ThumbsDown, Minus, AlertTriangle, Target, Sparkles } from "lucide-react";
 import type { ProfessorSummary } from "@workspace/api-client-react";
 
+// ─── Score Dial ───────────────────────────────────────────────────────────────
+
 const R = 72;
 const CX = 100;
 const CY = 100;
@@ -56,6 +58,8 @@ function ScoreDial({ score }: { score: number }) {
   );
 }
 
+// ─── Metric Pill ─────────────────────────────────────────────────────────────
+
 function MetricPill({ label, value, color = "default" }: {
   label: string;
   value: string;
@@ -76,6 +80,8 @@ function MetricPill({ label, value, color = "default" }: {
   );
 }
 
+// ─── Verdict Config ───────────────────────────────────────────────────────────
+
 const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; classes: string }> = {
   "Highly Recommended": { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
   "Recommended":        { icon: <ThumbsUp className="w-4 h-4" />, classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
@@ -84,11 +90,167 @@ const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; classes: string }>
   "Depends on your goals": { icon: <Minus className="w-4 h-4" />, classes: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
 };
 
-const QUOTE_ACCENTS = [
+// ─── Student Voices ───────────────────────────────────────────────────────────
+
+interface StudentVoice {
+  quote: string;
+  rating: number;
+  grade?: string | null;
+  courseCode?: string | null;
+  sentiment: "positive" | "negative";
+}
+
+interface NegativeVoice extends StudentVoice {
+  mainComplaint?: string | null;
+}
+
+interface RatingBreakdown {
+  fiveStars: number;
+  fourStars: number;
+  threeStars: number;
+  twoStars: number;
+  oneStar: number;
+}
+
+type VoiceTab = "all" | "positive" | "negative";
+
+function StarRow({ rating, positive }: { rating: number; positive: boolean }) {
+  const filled = positive ? "text-amber-400" : "text-red-400";
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <svg key={star} className={`w-3 h-3 ${star <= rating ? filled : "text-white/10"} fill-current`} viewBox="0 0 20 20">
+          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+        </svg>
+      ))}
+      <span className="text-[10px] text-muted-foreground ml-1 tabular-nums">{rating}/5</span>
+    </div>
+  );
+}
+
+function PositiveCard({ voice }: { voice: StudentVoice }) {
+  return (
+    <div
+      className="rounded-2xl border border-l-4 p-4 flex flex-col gap-3"
+      style={{
+        background: "rgba(0,212,170,0.05)",
+        borderColor: "rgba(0,212,170,0.25)",
+        borderLeftColor: "#00D4AA",
+        boxShadow: "0 2px 12px rgba(0,0,0,0.25)",
+      }}
+    >
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <StarRow rating={voice.rating} positive />
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {voice.grade && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Got a {voice.grade}
+            </span>
+          )}
+          {voice.courseCode && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/25">
+              {voice.courseCode}
+            </span>
+          )}
+        </div>
+      </div>
+      <p className="text-sm leading-relaxed text-foreground/80 flex-1">{voice.quote}</p>
+    </div>
+  );
+}
+
+function NegativeCard({ voice }: { voice: NegativeVoice }) {
+  return (
+    <div
+      className="rounded-2xl border border-l-4 p-4 flex flex-col gap-3"
+      style={{
+        background: "rgba(255,107,107,0.05)",
+        borderColor: "rgba(255,107,107,0.22)",
+        borderLeftColor: "#FF6B6B",
+        boxShadow: "0 2px 12px rgba(0,0,0,0.25)",
+      }}
+    >
+      {voice.mainComplaint && (
+        <div className="flex items-center gap-1.5">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30 flex items-center gap-1">
+            ⚠ {voice.mainComplaint}
+          </span>
+        </div>
+      )}
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <StarRow rating={voice.rating} positive={false} />
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {voice.grade && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
+              Got a {voice.grade}
+            </span>
+          )}
+          {voice.courseCode && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/25">
+              {voice.courseCode}
+            </span>
+          )}
+        </div>
+      </div>
+      <p className="text-sm leading-relaxed text-foreground/75 flex-1">{voice.quote}</p>
+    </div>
+  );
+}
+
+function RatingBreakdownChart({ breakdown }: { breakdown: RatingBreakdown }) {
+  const bars = [
+    { stars: 5, pct: breakdown.fiveStars,  color: "#00D4AA" },
+    { stars: 4, pct: breakdown.fourStars,  color: "#00D4AA" },
+    { stars: 3, pct: breakdown.threeStars, color: "#F5A623" },
+    { stars: 2, pct: breakdown.twoStars,   color: "#FF6B6B" },
+    { stars: 1, pct: breakdown.oneStar,    color: "#FF6B6B" },
+  ];
+  return (
+    <div className="rounded-xl border border-border bg-white/5 p-3 sm:p-4 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Rating Distribution</p>
+      {bars.map(({ stars, pct, color }) => (
+        <div key={stars} className="flex items-center gap-2.5">
+          <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{stars}★</span>
+          <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{ width: `${pct}%`, background: color, boxShadow: pct > 20 ? `0 0 6px ${color}66` : "none" }}
+            />
+          </div>
+          <span className="text-xs text-muted-foreground w-8 shrink-0 text-right tabular-nums">{pct}%</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LegacyQuoteCard({ quote, accent }: { quote: string; accent: { border: string; icon: string } }) {
+  return (
+    <div
+      className={`rounded-2xl bg-card border border-border border-l-4 ${accent.border} p-4 sm:p-5 flex flex-col gap-3`}
+      style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.3)" }}
+    >
+      <Quote className={`w-5 h-5 ${accent.icon} shrink-0 opacity-70`} />
+      <p className="text-sm sm:text-[15px] leading-relaxed text-foreground/75 flex-1">{quote}</p>
+      <div className="flex items-center gap-1 mt-auto">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <svg key={star} className={`w-3 h-3 ${star <= 4 ? "text-amber-400" : "text-white/10"} fill-current`} viewBox="0 0 20 20">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+          </svg>
+        ))}
+        <span className="text-[10px] text-muted-foreground ml-1 uppercase tracking-wide font-medium">Student review</span>
+      </div>
+    </div>
+  );
+}
+
+const LEGACY_ACCENTS = [
   { border: "border-l-violet-500", icon: "text-violet-400" },
   { border: "border-l-teal-500",   icon: "text-teal-400" },
   { border: "border-l-blue-500",   icon: "text-blue-400" },
 ];
+
+// ─── Professor Card Props ──────────────────────────────────────────────────────
 
 interface ProfessorCardProps {
   data: ProfessorSummary & {
@@ -105,15 +267,33 @@ interface ProfessorCardProps {
       bestFor: string;
       watchOut: string;
     } | null;
+    positiveVoices?: StudentVoice[] | null;
+    negativeVoices?: NegativeVoice[] | null;
+    ratingBreakdown?: RatingBreakdown | null;
   };
 }
 
 export default function ProfessorCard({ data }: ProfessorCardProps) {
+  const [voiceTab, setVoiceTab] = useState<VoiceTab>("all");
+
   const verdictCfg = data.shouldTakeCourse
     ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
     : null;
 
   const topBorder = scoreTopBorder(data.overallScore);
+  const positiveVoices = data.positiveVoices ?? [];
+  const negativeVoices = data.negativeVoices ?? [];
+  const hasStructuredVoices = positiveVoices.length > 0 || negativeVoices.length > 0;
+
+  const displayedVoices =
+    voiceTab === "positive" ? positiveVoices :
+    voiceTab === "negative" ? negativeVoices :
+    [...positiveVoices, ...negativeVoices];
+
+  const topComplaints = negativeVoices
+    .map((v) => v.mainComplaint)
+    .filter((c): c is string => !!c)
+    .slice(0, 3);
 
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto">
@@ -269,37 +449,86 @@ export default function ProfessorCard({ data }: ProfessorCardProps) {
         <p className="text-amber-200/80 text-sm leading-relaxed">{data.studyStrategy}</p>
       </div>
 
-      {/* Student Voices */}
+      {/* ─── Student Voices ─────────────────────────────────────────────── */}
       <div>
         <div className="flex items-center gap-2 mb-3 sm:mb-4">
           <Quote className="w-4 h-4 sm:w-5 sm:h-5 text-primary/50" />
           <h3 className="font-bold text-lg sm:text-xl text-foreground">Student Voices</h3>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
-          {data.topQuotes.map((quote, i) => {
-            const accent = QUOTE_ACCENTS[i % QUOTE_ACCENTS.length];
-            return (
-              <div
-                key={i}
-                className={`rounded-2xl bg-card border border-border border-l-4 ${accent.border} p-4 sm:p-5 flex flex-col gap-3`}
-                style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.3)" }}
-              >
-                <Quote className={`w-5 h-5 ${accent.icon} shrink-0 opacity-70`} />
-                <p className="text-sm sm:text-[15px] leading-relaxed text-foreground/75 flex-1">
-                  {quote}
-                </p>
-                <div className="flex items-center gap-1 mt-auto">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <svg key={star} className={`w-3 h-3 ${star <= 4 ? "text-amber-400" : "text-white/10"} fill-current`} viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                  <span className="text-[10px] text-muted-foreground ml-1 uppercase tracking-wide font-medium">Student review</span>
-                </div>
+
+        {hasStructuredVoices ? (
+          <div className="space-y-4">
+            {/* Rating Breakdown */}
+            {data.ratingBreakdown && (
+              <RatingBreakdownChart breakdown={data.ratingBreakdown} />
+            )}
+
+            {/* Tab switcher */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {(
+                [
+                  { key: "all",      label: "All",      count: positiveVoices.length + negativeVoices.length },
+                  { key: "positive", label: "😊 Positive", count: positiveVoices.length },
+                  { key: "negative", label: "😤 Negative", count: negativeVoices.length },
+                ] as { key: VoiceTab; label: string; count: number }[]
+              ).map(({ key, label, count }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setVoiceTab(key)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                    voiceTab === key
+                      ? "bg-primary/20 text-primary border-primary/40"
+                      : "bg-white/5 text-foreground/60 border-white/10 hover:bg-white/10"
+                  }`}
+                >
+                  {label}
+                  <span className="ml-1.5 opacity-60">({count})</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Voice cards grid */}
+            {displayedVoices.length > 0 ? (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {displayedVoices.map((voice, i) =>
+                  voice.sentiment === "positive" ? (
+                    <PositiveCard key={i} voice={voice} />
+                  ) : (
+                    <NegativeCard key={i} voice={voice as NegativeVoice} />
+                  )
+                )}
               </div>
-            );
-          })}
-        </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">No {voiceTab} reviews available.</p>
+            )}
+
+            {/* "What hurt the rating" summary */}
+            {(voiceTab === "all" || voiceTab === "negative") && topComplaints.length > 0 && (
+              <div className="rounded-xl p-4 border"
+                style={{ background: "rgba(255,107,107,0.05)", borderColor: "rgba(255,107,107,0.2)" }}>
+                <p className="text-xs font-bold uppercase tracking-widest text-red-400 mb-3">
+                  ⚠ Why students rate lower
+                </p>
+                <ul className="space-y-1.5">
+                  {topComplaints.map((complaint, i) => (
+                    <li key={i} className="flex items-center gap-2 text-sm text-red-300/80">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400/60 shrink-0" />
+                      {complaint}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Legacy topQuotes fallback */
+          <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
+            {data.topQuotes.map((quote, i) => (
+              <LegacyQuoteCard key={i} quote={quote} accent={LEGACY_ACCENTS[i % LEGACY_ACCENTS.length]} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

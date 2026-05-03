@@ -1,0 +1,126 @@
+Update the Student Voices section to show BOTH positive and 
+negative reviews from Rate My Professor, not just good ones.
+
+1. UPDATE THE RMP SCRAPER DATA FETCH — when fetching professor 
+   ratings, retrieve all available reviews and sort them into 
+   two categories based on the qualityRating field:
+   
+   const goodReviews = ratings.filter(r => r.qualityRating >= 4);
+   const badReviews = ratings.filter(r => r.qualityRating <= 2);
+   const neutralReviews = ratings.filter(r => 
+     r.qualityRating === 3
+   );
+
+2. PASS BOTH TO THE BACKEND — update the data object sent to 
+   Groq to include:
+   {
+     topPositiveReviews: goodReviews.slice(0, 4).map(r => ({
+       comment: r.comment,
+       qualityRating: r.qualityRating,
+       difficultyRating: r.difficultyRatingRounded,
+       grade: r.grade || null,
+       class: r.class || null,
+       thumbsUp: r.thumbsUpTotal || 0,
+       thumbsDown: r.thumbsDownTotal || 0,
+       date: r.date || null
+     })),
+     topNegativeReviews: badReviews.slice(0, 4).map(r => ({
+       comment: r.comment,
+       qualityRating: r.qualityRating,
+       difficultyRating: r.difficultyRatingRounded,
+       grade: r.grade || null,
+       class: r.class || null,
+       thumbsUp: r.thumbsUpTotal || 0,
+       thumbsDown: r.thumbsDownTotal || 0,
+       date: r.date || null
+     }))
+   }
+
+3. UPDATE THE GROQ PROMPT — in /api/summarize, update the 
+   prompt to reference both review types:
+   
+   "Here are real student reviews scraped from RMP:
+   
+   POSITIVE REVIEWS (rating 4-5):
+   [topPositiveReviews.map(r => 
+     `Rating: ${r.qualityRating}/5 | Difficulty: 
+     ${r.difficultyRating}/5 | Grade: ${r.grade} | 
+     ${r.comment}`
+   ).join('\n')]
+   
+   NEGATIVE REVIEWS (rating 1-2):
+   [topNegativeReviews.map(r => 
+     `Rating: ${r.qualityRating}/5 | Difficulty: 
+     ${r.difficultyRating}/5 | Grade: ${r.grade} | 
+     ${r.comment}`
+   ).join('\n')]
+   
+   Based on ALL of these real reviews, generate the JSON. 
+   For the cons and watchOutFor fields, specifically draw 
+   from the negative reviews to explain what hurt the rating.
+   Add these fields to the JSON:
+   {
+     positiveVoices: array of 3 objects {
+       quote: string (paraphrased from positive review),
+       rating: number (1-5),
+       grade: string or null,
+       courseCode: string or null,
+       sentiment: 'positive'
+     },
+     negativeVoices: array of 3 objects {
+       quote: string (paraphrased from negative review),
+       rating: number (1-5),
+       grade: string or null,
+       courseCode: string or null,
+       sentiment: 'negative',
+       mainComplaint: string (one short phrase summarizing 
+                      the core complaint e.g. 
+                      'Unhelpful during office hours',
+                      'Exams dont match lectures',
+                      'Harsh grader')
+     },
+     ratingBreakdown: {
+       fiveStars: number (percentage),
+       fourStars: number (percentage),
+       threeStars: number (percentage),
+       twoStars: number (percentage),
+       oneStar: number (percentage)
+     }
+   }"
+
+4. UPDATE THE STUDENT VOICES UI — redesign the section:
+
+   a) Add a tab switcher at the top of Student Voices:
+      [😊 Positive (n)] [😤 Negative (n)] [All]
+      Default to "All" tab showing both interleaved.
+
+   b) Positive quote cards:
+      - Left border 3px solid #00D4AA
+      - Background rgba(0,212,170,0.05)
+      - Star rating in amber showing the actual rating
+      - Grade badge (e.g. "Got an A") in green chip 
+        if grade is available
+      - Course code chip in purple if available
+
+   c) Negative quote cards:
+      - Left border 3px solid #FF6B6B  
+      - Background rgba(255,107,107,0.05)
+      - Star rating in red showing the actual rating
+      - mainComplaint displayed as a red tag badge 
+        above the quote text (e.g. ⚠ Harsh grader)
+      - Grade badge in red chip if available
+
+   d) Add a Rating Breakdown bar chart below the tabs:
+      5 horizontal bars (one per star rating), each showing 
+      the percentage fill. Color: #00D4AA for 4-5 stars, 
+      #F5A623 for 3 stars, #FF6B6B for 1-2 stars.
+      Label each bar: "5★ ████████░░ 62%"
+
+   e) Add a "What hurt the rating" summary box below 
+      negative voices:
+      Background rgba(255,107,107,0.05), 
+      border 1px solid rgba(255,107,107,0.2),
+      border-radius 12px, padding 16px.
+      Title: "⚠ Why students rate lower"
+      List the top 3 mainComplaint values from 
+      negativeVoices as bullet points.

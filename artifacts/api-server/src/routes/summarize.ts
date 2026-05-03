@@ -54,7 +54,7 @@ async function callGroq(groq: Groq, userPrompt: string): Promise<Record<string, 
       { role: "user", content: userPrompt },
     ],
     temperature: 0.7,
-    max_tokens: 1500,
+    max_tokens: 2500,
     response_format: { type: "json_object" },
   });
 
@@ -70,6 +70,31 @@ async function callGroq(groq: Groq, userPrompt: string): Promise<Record<string, 
     data = JSON.parse(match[0]) as Record<string, unknown>;
   }
   return data;
+}
+
+function getRatingQuality(r: Record<string, unknown>): number | null {
+  const qr = r.qualityRating ?? r.helpfulRating;
+  return typeof qr === "number" ? qr : null;
+}
+
+function computeRatingBreakdown(ratings: Record<string, unknown>[]) {
+  const bucketed = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: ratings.filter((r) => {
+      const qr = getRatingQuality(r);
+      return qr !== null && Math.round(qr) === star;
+    }).length,
+  }));
+  const total = bucketed.reduce((sum, b) => sum + b.count, 0);
+  if (total === 0) return { fiveStars: 0, fourStars: 0, threeStars: 0, twoStars: 0, oneStar: 0 };
+  const pct = (n: number) => Math.round((n / total) * 100);
+  return {
+    fiveStars: pct(bucketed[0].count),
+    fourStars: pct(bucketed[1].count),
+    threeStars: pct(bucketed[2].count),
+    twoStars: pct(bucketed[3].count),
+    oneStar: pct(bucketed[4].count),
+  };
 }
 
 function buildRmpOnlyResponse(
@@ -96,14 +121,11 @@ function buildRmpOnlyResponse(
     .filter((c) => c && c.length > 20)
     .slice(0, 10);
 
-  const positiveComments = ratings
-    .filter((r) => typeof r.helpfulRating === "number" && (r.helpfulRating as number) >= 4)
-    .map((r) => r.comment as string)
-    .filter(Boolean);
-  const negativeComments = ratings
-    .filter((r) => typeof r.helpfulRating === "number" && (r.helpfulRating as number) <= 2)
-    .map((r) => r.comment as string)
-    .filter(Boolean);
+  const goodReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr >= 4; });
+  const badReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr <= 2; });
+
+  const positiveComments = goodReviews.map((r) => r.comment as string).filter(Boolean);
+  const negativeComments = badReviews.map((r) => r.comment as string).filter(Boolean);
 
   const topQuotes = comments.slice(0, 3).map((c) => (c.length > 140 ? c.slice(0, 137) + "..." : c));
   const pros = positiveComments.slice(0, 3).map((c) => (c.length > 100 ? c.slice(0, 97) + "..." : c));
@@ -113,6 +135,22 @@ function buildRmpOnlyResponse(
   while (cons.length < 3) cons.push("Limited feedback in this category");
   while (topQuotes.length < 3) topQuotes.push("No additional quotes available");
   while (tags.length < 5) tags.push("Reviewed");
+
+  const positiveVoices = goodReviews.slice(0, 3).map((r) => ({
+    quote: ((r.comment as string) || "").slice(0, 200),
+    rating: Math.round(getRatingQuality(r) ?? 5),
+    grade: (r.grade as string | null) || null,
+    courseCode: (r.class as string | null) || null,
+    sentiment: "positive",
+  }));
+  const negativeVoices = badReviews.slice(0, 3).map((r) => ({
+    quote: ((r.comment as string) || "").slice(0, 200),
+    rating: Math.round(getRatingQuality(r) ?? 1),
+    grade: (r.grade as string | null) || null,
+    courseCode: (r.class as string | null) || null,
+    sentiment: "negative",
+    mainComplaint: "See review",
+  }));
 
   return {
     professorName: `${teacher.firstName} ${teacher.lastName}`,
@@ -126,6 +164,9 @@ function buildRmpOnlyResponse(
     cons,
     studyStrategy: `${teacher.firstName} ${teacher.lastName} has a ${teacher.avgRating}/5.0 overall rating from ${teacher.numRatings} reviews on Rate My Professors, teaching ${teacher.department} at ${teacher.school.name}. Difficulty is rated ${teacher.avgDifficulty}/5.0.${teacher.wouldTakeAgainPercent !== -1 ? ` ${teacher.wouldTakeAgainPercent.toFixed(0)}% of students would take this professor again.` : ""}`,
     topQuotes,
+    positiveVoices,
+    negativeVoices,
+    ratingBreakdown: computeRatingBreakdown(ratings),
     noDataFound: false,
     personalizedAdvice: null,
     courseSpecificRating: null,
@@ -176,7 +217,33 @@ router.post("/summarize", async (req, res) => {
   // Step 2a: We have RMP data — synthesize with Groq
   if (rmpResult) {
     const { teacher, ratings } = rmpResult;
-    const comments = ratings.map((r) => r.comment).filter(Boolean).slice(0, 15).join("\n- ");
+
+    // Split reviews by quality rating
+    const goodReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr >= 4; });
+    const badReviews = ratings.filter((r) => { const qr = getRatingQuality(r); return qr !== null && qr <= 2; });
+
+    const topPositiveReviews = goodReviews.slice(0, 4).map((r) => ({
+      comment: (r.comment as string) || "",
+      qualityRating: getRatingQuality(r) ?? 5,
+      difficultyRating: r.difficultyRating ?? null,
+      grade: (r.grade as string | null) ?? null,
+      class: (r.class as string | null) ?? null,
+      thumbsUp: r.thumbsUpTotal ?? 0,
+      thumbsDown: r.thumbsDownTotal ?? 0,
+      date: (r.date as string | null) ?? null,
+    }));
+
+    const topNegativeReviews = badReviews.slice(0, 4).map((r) => ({
+      comment: (r.comment as string) || "",
+      qualityRating: getRatingQuality(r) ?? 1,
+      difficultyRating: r.difficultyRating ?? null,
+      grade: (r.grade as string | null) ?? null,
+      class: (r.class as string | null) ?? null,
+      thumbsUp: r.thumbsUpTotal ?? 0,
+      thumbsDown: r.thumbsDownTotal ?? 0,
+      date: (r.date as string | null) ?? null,
+    }));
+
     const wouldTakeAgain = teacher.wouldTakeAgainPercent === -1 ? null : teacher.wouldTakeAgainPercent;
 
     const courseFilter = courseCode
@@ -188,6 +255,14 @@ router.post("/summarize", async (req, res) => {
       : [];
     const courseComments = courseFilter.map((r) => r.comment as string).filter(Boolean).slice(0, 8).join("\n- ");
 
+    const positiveBlock = topPositiveReviews.length > 0
+      ? topPositiveReviews.map((r) => `Rating: ${r.qualityRating}/5 | Difficulty: ${r.difficultyRating ?? "?"}/5 | Grade: ${r.grade || "N/A"} | Class: ${r.class || "N/A"} | ${r.comment}`).join("\n")
+      : "No positive reviews available.";
+
+    const negativeBlock = topNegativeReviews.length > 0
+      ? topNegativeReviews.map((r) => `Rating: ${r.qualityRating}/5 | Difficulty: ${r.difficultyRating ?? "?"}/5 | Grade: ${r.grade || "N/A"} | Class: ${r.class || "N/A"} | ${r.comment}`).join("\n")
+      : "No negative reviews available.";
+
     const rmpContext =
       `Here is real data scraped from Rate My Professor for ${teacher.firstName} ${teacher.lastName} at ${teacher.school.name}:\n` +
       `Overall Rating: ${teacher.avgRating}/5.0\n` +
@@ -196,7 +271,8 @@ router.post("/summarize", async (req, res) => {
       `Number of Ratings: ${teacher.numRatings}\n` +
       `Department: ${teacher.department}\n` +
       `Top Tags: ${teacher.teacherRatingTags.map((t) => t.tagName).join(", ")}\n` +
-      `\nRecent student reviews:\n- ${comments}` +
+      `\nPOSITIVE REVIEWS (rating 4-5):\n${positiveBlock}` +
+      `\n\nNEGATIVE REVIEWS (rating 1-2):\n${negativeBlock}` +
       (courseCode && courseComments
         ? `\n\nReviews mentioning ${courseCode}:\n- ${courseComments}`
         : "");
@@ -214,15 +290,17 @@ router.post("/summarize", async (req, res) => {
   "courseSpecificTips": null,
   "shouldTakeCourse": null`;
 
+    const ratingBreakdown = computeRatingBreakdown(ratings);
+
     const prompt = `${rmpContext}
 
-Based on this real data, generate the following JSON.
-Use EXACTLY the numeric values provided — do not invent different numbers.
-Synthesize the student reviews into tags, pros, cons, studyStrategy, and topQuotes.
+Based on ALL of these real reviews, generate the following JSON.
+Use EXACTLY the numeric values provided for overallScore, difficulty, wouldTakeAgain, numRatings — do not invent different numbers.
+For the cons and watchOutFor fields, specifically draw from the negative reviews.
 ${courseCode ? `\nThe student is asking specifically about course ${courseCode}. Analyze course-specific reviews carefully.` : ""}
 ${profileContext}
 
-Return exactly this JSON:
+Return exactly this JSON (no extra fields, no markdown):
 {
   "professorName": "${teacher.firstName} ${teacher.lastName}",
   "university": "${teacher.school.name}",
@@ -232,9 +310,24 @@ Return exactly this JSON:
   "numRatings": ${teacher.numRatings},
   "tags": [exactly 5 short tag strings synthesized from the reviews],
   "pros": [exactly 3 concise factual bullet points about teaching strengths — describe patterns and behaviours, NOT direct student quotes],
-  "cons": [exactly 3 concise factual bullet points about drawbacks or watch-outs — describe patterns, NOT direct student quotes],
+  "cons": [exactly 3 concise factual bullet points about drawbacks — draw from negative reviews, describe patterns, NOT direct quotes],
   "studyStrategy": "2-3 sentences of practical study advice based on how students describe this professor",
-  "topQuotes": [exactly 3 direct or lightly paraphrased student quotes],
+  "topQuotes": [exactly 3 direct or lightly paraphrased student quotes — mix positive and negative],
+  "positiveVoices": [
+    exactly 3 objects from the positive reviews:
+    { "quote": "lightly paraphrased quote (max 180 chars)", "rating": <number 4-5>, "grade": <string or null>, "courseCode": <string or null>, "sentiment": "positive" }
+  ],
+  "negativeVoices": [
+    exactly 3 objects from the negative reviews (or fewer if < 3 negative reviews exist):
+    { "quote": "lightly paraphrased quote (max 180 chars)", "rating": <number 1-2>, "grade": <string or null>, "courseCode": <string or null>, "sentiment": "negative", "mainComplaint": "<one short phrase e.g. 'Harsh grader', 'Exams dont match lectures', 'Unavailable outside class'>" }
+  ],
+  "ratingBreakdown": {
+    "fiveStars": ${ratingBreakdown.fiveStars},
+    "fourStars": ${ratingBreakdown.fourStars},
+    "threeStars": ${ratingBreakdown.threeStars},
+    "twoStars": ${ratingBreakdown.twoStars},
+    "oneStar": ${ratingBreakdown.oneStar}
+  },
   "noDataFound": false,
 ${adviceField},
 ${courseJsonFields}
@@ -247,6 +340,8 @@ ${courseJsonFields}
       data.wouldTakeAgain = wouldTakeAgain;
       data.numRatings = teacher.numRatings;
       data.noDataFound = false;
+      // Ensure ratingBreakdown is always present with correct values
+      data.ratingBreakdown = ratingBreakdown;
       if (!courseCode) {
         data.courseSpecificRating = null;
         data.courseSpecificTips = null;
@@ -290,7 +385,14 @@ Return ONLY a raw JSON object:
   "pros": [exactly 3 concise factual bullet points about teaching strengths — NOT direct student quotes],
   "cons": [exactly 3 concise factual bullet points about drawbacks — NOT direct student quotes],
   "studyStrategy": "2-3 sentence study tip",
-  "topQuotes": [exactly 3 paraphrased student quotes],
+  "topQuotes": [exactly 3 paraphrased student quotes — mix positive and negative],
+  "positiveVoices": [
+    up to 3 objects: { "quote": "paraphrased positive review (max 180 chars)", "rating": 4 or 5, "grade": null, "courseCode": null, "sentiment": "positive" }
+  ],
+  "negativeVoices": [
+    up to 3 objects: { "quote": "paraphrased negative review (max 180 chars)", "rating": 1 or 2, "grade": null, "courseCode": null, "sentiment": "negative", "mainComplaint": "short complaint phrase" }
+  ],
+  "ratingBreakdown": { "fiveStars": <pct>, "fourStars": <pct>, "threeStars": <pct>, "twoStars": <pct>, "oneStar": <pct> },
   "noDataFound": <true only if you have zero information about this professor>,
 ${adviceField},
 ${courseJsonSearch}
