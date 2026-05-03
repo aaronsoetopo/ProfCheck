@@ -1,17 +1,45 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSummarizeProfessor } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { BookOpen, AlertCircle, User, School, ArrowRight } from "lucide-react";
 import ProfessorCard from "@/components/professor-card";
+import ProfessorCardSkeleton from "@/components/professor-card-skeleton";
+
+const STATUS_MESSAGES = [
+  "Searching Rate My Professors…",
+  "Scanning Reddit threads…",
+  "Reading student reviews…",
+  "Analyzing sentiment…",
+  "Building your summary…",
+];
 
 export default function Home() {
   const [professorName, setProfessorName] = useState("");
   const [university, setUniversity] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
+  const [statusIdx, setStatusIdx] = useState(0);
 
   const summarize = useSummarizeProfessor();
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (summarize.isPending) {
+      setStatusIdx(0);
+      intervalRef.current = setInterval(() => {
+        setStatusIdx((i) => (i + 1) % STATUS_MESSAGES.length);
+      }, 2000);
+    } else {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [summarize.isPending]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,7 +61,7 @@ export default function Home() {
 
       <main className="container mx-auto max-w-5xl px-4 py-8 md:py-12">
         {/* Search hero */}
-        <div className="max-w-2xl mx-auto mb-12">
+        <div className="max-w-2xl mx-auto mb-8">
           <h1 className="font-serif text-4xl md:text-5xl font-bold text-center mb-4 text-foreground">
             Honest intel. <br /> Better registration.
           </h1>
@@ -74,28 +102,26 @@ export default function Home() {
               )}
             </Button>
           </form>
+
+          {/* Cycling status message */}
+          <div className="h-8 mt-4 flex items-center justify-center">
+            {summarize.isPending && (
+              <p
+                key={statusIdx}
+                className="text-sm text-muted-foreground font-medium animate-in fade-in duration-500"
+              >
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mr-2 animate-pulse" />
+                {STATUS_MESSAGES[statusIdx]}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Results area */}
         {hasSearched && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Loading skeleton */}
-            {summarize.isPending && (
-              <div className="space-y-6 max-w-4xl mx-auto">
-                <div className="h-10 w-56 mx-auto bg-muted rounded-lg animate-pulse" />
-                <div className="h-52 bg-muted rounded-2xl animate-pulse" />
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div className="h-40 bg-muted rounded-2xl animate-pulse" />
-                  <div className="h-40 bg-muted rounded-2xl animate-pulse" />
-                </div>
-                <div className="h-28 bg-muted rounded-2xl animate-pulse" />
-                <div className="grid sm:grid-cols-3 gap-4">
-                  <div className="h-36 bg-muted rounded-2xl animate-pulse" />
-                  <div className="h-36 bg-muted rounded-2xl animate-pulse" />
-                  <div className="h-36 bg-muted rounded-2xl animate-pulse" />
-                </div>
-              </div>
-            )}
+            {/* Skeleton */}
+            {summarize.isPending && <ProfessorCardSkeleton />}
 
             {/* Error */}
             {summarize.isError && (
