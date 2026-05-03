@@ -1,0 +1,103 @@
+Swap out the entire Gemini AI implementation and replace it 
+with Groq AI. Here are the exact steps:
+
+1. INSTALL GROQ SDK — run this in the shell:
+   npm install groq-sdk
+
+2. REMOVE GEMINI — delete all imports and references to 
+   @google/generative-ai across the entire codebase.
+
+3. ADD GROQ CLIENT — at the top of the backend server file add:
+   import Groq from "groq-sdk";
+   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+
+4. REPLACE ALL GEMINI API CALLS — in every route 
+   (/api/summarize, /api/study-plan, /api/compare-verdict), 
+   replace the Gemini generateContent call with this Groq pattern:
+
+   const completion = await groq.chat.completions.create({
+     model: "llama-3.3-70b-versatile",
+     messages: [
+       {
+         role: "system",
+         content: "You are a helpful professor review analyst. 
+                   Always respond with ONLY raw valid JSON. 
+                   No markdown, no backticks, no explanation. 
+                   Just the JSON object."
+       },
+       {
+         role: "user",
+         content: YOUR_EXISTING_PROMPT_HERE
+       }
+     ],
+     temperature: 0.7,
+     max_tokens: 1500,
+     response_format: { type: "json_object" }
+   });
+
+   const data = JSON.parse(
+     completion.choices[0].message.content
+   );
+   res.json(data);
+
+5. NOTE ON WEB SEARCH — Groq does not have built-in web search 
+   like Gemini did. To keep professor data accurate, update the 
+   user prompt in /api/summarize to include the RMP scraper data 
+   directly in the prompt instead of asking AI to search:
+
+   Pass the raw RMP data you already scraped from the 
+   Rate My Professor scraper into the prompt like this:
+
+   "Here is real data scraped from Rate My Professor for 
+   professor [professorName] at [university]:
+   
+   Overall Rating: [rmpData.avgRating]
+   Difficulty: [rmpData.avgDifficulty]  
+   Would Take Again: [rmpData.wouldTakeAgainPercent]%
+   Number of Ratings: [rmpData.numRatings]
+   Tags: [rmpData.teacherRatingTags]
+   Recent student reviews:
+   [rmpData.ratings.map(r => r.comment).join('\n')]
+   
+   Based on this real data, generate the following JSON..."
+
+   This way Groq uses REAL scraped RMP data to generate the 
+   summary instead of guessing from web search.
+
+6. FOR /api/study-plan and /api/compare-verdict — use the 
+   same Groq pattern above. Pass the already-fetched professor 
+   summary JSON directly into the prompt body so Groq analyzes 
+   real data, not its training knowledge:
+
+   "Here is the professor data: [JSON.stringify(profData)]
+   Here is the student profile: [JSON.stringify(studentProfile)]
+   Generate a study strategy plan as JSON..."
+
+7. BULLETPROOF JSON PARSING — even with response_format 
+   json_object, add this safety net after every Groq call:
+
+   let data;
+   try {
+     data = JSON.parse(completion.choices[0].message.content);
+   } catch (err) {
+     const raw = completion.choices[0].message.content;
+     const match = raw.match(/\{[\s\S]*\}/);
+     if (!match) throw new Error("No JSON found in Groq response");
+     data = JSON.parse(match[0]);
+   }
+   res.json(data);
+
+8. ADD RATE LIMIT PROTECTION — Groq is fast but still has 
+   per-minute token limits. Keep the 2 second delay before 
+   /api/study-plan and /api/compare-verdict:
+   await new Promise(resolve => setTimeout(resolve, 2000));
+
+9. REMOVE all references to GEMINI_API_KEY from the codebase. 
+   Update any .env.example or README to reference GROQ_API_KEY.
+
+10. TEST all three routes after the swap:
+    - POST /api/summarize
+    - POST /api/study-plan  
+    - POST /api/compare-verdict
+    Log the raw Groq response for each with console.log 
+    before parsing so we can debug quickly if needed.
