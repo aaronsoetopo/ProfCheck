@@ -11,7 +11,7 @@ async function geminiGoogleSearchFallback(
 ): Promise<Record<string, unknown>> {
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
+    model: "gemini-1.5-flash",
     tools: [{ googleSearch: {} }],
   } as Parameters<typeof genAI.getGenerativeModel>[0]);
 
@@ -62,43 +62,35 @@ router.post("/search-professor", async (req, res) => {
   const apifyToken = process.env.APIFY_TOKEN;
   const geminiKey = process.env.GEMINI_API_KEY;
 
-  if (!apifyToken) {
-    req.log.error("APIFY_TOKEN is not set");
-    res.status(500).json({ error: "Server configuration error: APIFY_TOKEN not set" });
-    return;
-  }
-
   try {
+    if (!apifyToken) throw new Error("APIFY_TOKEN is not set");
+
     const client = new ApifyClient({ token: apifyToken });
 
-    const startUrl = `https://www.ratemyprofessors.com/search/professors/?q=${encodeURIComponent(`${professorName} ${university}`)}`;
-    req.log.info({ startUrl }, "Starting Apify scraper");
+    req.log.info({ professorName, university }, "Starting Apify scraper");
 
-    const run = await client.actor("parseforge/rate-my-professors-scraper").call({
-      startUrl,
+    const runClient = client.actor("parseforge/rate-my-professors-scraper").start({
+      professorSearchQuery: professorName,
+      professorSchoolQuery: university,
+      maxItems: 1,
     });
+
+    const run = await (await runClient).waitForFinish();
 
     const { items } = await client.dataset(run.defaultDatasetId).listItems();
     req.log.info({ count: items.length }, "Apify scraper finished");
 
-    if (items.length === 0) {
-      req.log.warn("Apify returned no results, falling back to Gemini");
-      if (!geminiKey) {
-        res.status(404).json({ error: "No results found and GEMINI_API_KEY not set for fallback" });
-        return;
-      }
-      const fallback = await geminiGoogleSearchFallback(professorName, university, geminiKey);
-      res.json({ source: "gemini", ...fallback });
-      return;
-    }
+    if (items.length === 0) throw new Error("Apify returned no results");
 
     res.json({ source: "apify", ...items[0] });
   } catch (err) {
-    req.log.error({ err }, "Apify scraper error, falling back to Gemini");
+    req.log.warn({ err }, "Apify failed, falling back to Gemini");
+
     if (!geminiKey) {
       res.status(500).json({ error: "Apify failed and GEMINI_API_KEY not set for fallback" });
       return;
     }
+
     try {
       const fallback = await geminiGoogleSearchFallback(professorName, university, geminiKey);
       res.json({ source: "gemini", ...fallback });
