@@ -222,15 +222,15 @@ export default function CompareView({ prof1, prof2, courseCode, studentProfile }
         </div>
       </div>
 
-      {/* Stacked cards — side-by-side on lg+ */}
+      {/* Professor cards — keyed to name so React never reuses stale state */}
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-6">
-          <ProfessorCard data={prof1} />
-          <StudyPlanSection summary={prof1} courseCode={courseCode} studentProfile={studentProfile} />
+          <ProfessorCard key={name1} data={prof1} />
+          <StudyPlanSection key={`plan-${name1}`} summary={prof1} courseCode={courseCode} studentProfile={studentProfile} />
         </div>
         <div className="min-w-0 space-y-4 sm:space-y-6">
-          <ProfessorCard data={prof2} />
-          <StudyPlanSection summary={prof2} courseCode={courseCode} studentProfile={studentProfile} />
+          <ProfessorCard key={name2} data={prof2} />
+          <StudyPlanSection key={`plan-${name2}`} summary={prof2} courseCode={courseCode} studentProfile={studentProfile} />
         </div>
       </div>
 

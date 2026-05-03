@@ -751,26 +751,17 @@ export default function Home() {
               </div>
             )}
 
-            {/* Side-by-side cards */}
+            {/* Results — CompareView owns all card rendering (no duplicates) */}
             {comparedBoth && !eitherPending && (summarize1.isSuccess || summarize2.isSuccess) && (
-              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="grid lg:grid-cols-2 gap-6">
-                  <div>
-                    {summarize1.isSuccess && summarize1.data && (
-                      isNoData(summarize1.data)
-                        ? <NoDataState onSearch={triggerSingleSearch} />
-                        : <ProfessorCard data={summarize1.data} />
-                    )}
-                  </div>
-                  <div>
-                    {summarize2.isSuccess && summarize2.data && (
-                      isNoData(summarize2.data)
-                        ? <NoDataState onSearch={() => {}} />
-                        : <ProfessorCard data={summarize2.data} />
-                    )}
-                  </div>
-                </div>
-
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+                {/* No-data fallbacks */}
+                {summarize1.isSuccess && summarize1.data && isNoData(summarize1.data) && (
+                  <NoDataState onSearch={triggerSingleSearch} />
+                )}
+                {summarize2.isSuccess && summarize2.data && isNoData(summarize2.data) && (
+                  <NoDataState onSearch={() => {}} />
+                )}
+                {/* CompareView renders both cards + study plans + verdict — exactly once */}
                 {bothReady && (
                   <CompareView
                     prof1={summarize1.data!}

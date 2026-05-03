@@ -1,0 +1,54 @@
+The professor cards and student voices sections are rendering 
+twice on the page. Fix all of these causes:
+
+1. PREVENT DOUBLE API CALLS — In React, useEffect runs twice 
+   in development mode (StrictMode). Fix this by adding a ref 
+   guard to prevent duplicate fetches:
+
+   const hasFetched = useRef(false);
+   
+   useEffect(() => {
+     if (hasFetched.current) return;
+     hasFetched.current = true;
+     // your fetch call here
+   }, []);
+
+   OR remove <React.StrictMode> from index.js or main.jsx 
+   temporarily — find the line that wraps <App /> in 
+   <React.StrictMode> and remove it.
+
+2. CHECK FOR DUPLICATE COMPONENT RENDERS — Search the codebase 
+   for wherever the professor card component is rendered. Make 
+   sure it only appears ONCE in the JSX. It should not be 
+   rendered both inside a results section AND inside a compare 
+   section simultaneously. 
+
+3. FIX THE DATA STATE — Make sure prof1Data and prof2Data are 
+   each stored in a single state variable that is set exactly 
+   once per search. Check that the state setter (setProfData or 
+   similar) is not called twice — for example, if it's called 
+   both inside a .then() and after an await it will trigger two 
+   renders with two different values.
+
+4. FIX STUDENT VOICES SPECIFICALLY — The student voices / 
+   topQuotes section is likely mapped from an array that has 
+   been accidentally concatenated twice. Find where topQuotes 
+   is used and make sure it is not doing something like:
+   [...prof.topQuotes, ...prof.topQuotes]
+   or being spread twice into state. Log the array:
+   console.log("topQuotes array:", data.topQuotes)
+   and confirm it has exactly 3 items, not 6.
+
+5. AFTER FIXING — do a full check that these sections each 
+   render exactly once per professor:
+   - Overall rating circle
+   - Difficulty / wouldTakeAgain / totalRatings pills  
+   - Tags row
+   - The Good / Watch Out For columns
+   - How To Succeed box
+   - Student Voices quotes
+   - Study Strategy Plan
+
+   If any of these appear twice, wrap their parent container 
+   in a key prop tied to the professor name:
+   <ProfessorCard key={prof.professorName} data={prof} />
