@@ -71,8 +71,8 @@ function MetricRow({ label, a, b, higherWins, format }: MetricRowProps) {
 
 const CONFIDENCE_STYLES: Record<string, string> = {
   "Strong":      "bg-green-100 text-green-800 border-green-300",
-  "Moderate":    "bg-blue-100 text-blue-800 border-blue-300",
-  "Slight edge": "bg-amber-100 text-amber-800 border-amber-300",
+  "Moderate":    "bg-yellow-100 text-yellow-800 border-yellow-300",
+  "Slight edge": "bg-slate-100 text-slate-700 border-slate-300",
 };
 
 function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; name1: string; name2: string }) {
@@ -89,7 +89,7 @@ function VerdictCard({ data, name1, name2 }: { data: CompareVerdictResponse; nam
             <p className="text-primary-foreground/70 text-[10px] sm:text-xs uppercase tracking-widest font-semibold">
               Recommended
             </p>
-            <h3 className="font-serif font-bold text-xl sm:text-3xl text-primary-foreground leading-tight">
+            <h3 className="font-serif font-bold text-2xl sm:text-3xl text-primary-foreground leading-tight">
               {data.winner}
             </h3>
           </div>

@@ -96,7 +96,11 @@ interface ProfessorCardProps {
 }
 
 export default function ProfessorCard({ data }: ProfessorCardProps) {
-  const hasCourse = !!(data.courseSpecificRating || data.courseSpecificTips || data.shouldTakeCourse);
+  const hasCourseData = !!(
+    data.courseSpecificRating != null ||
+    (data.courseSpecificTips && data.courseSpecificTips.length > 0) ||
+    data.shouldTakeCourse
+  );
   const verdictCfg = data.shouldTakeCourse
     ? (VERDICT_CONFIG[data.shouldTakeCourse.verdict] ?? VERDICT_CONFIG["Neutral"])
     : null;
